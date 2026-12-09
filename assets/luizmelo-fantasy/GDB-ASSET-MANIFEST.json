@@ -1,0 +1,298 @@
+{
+  "pack": "luizmelo-fantasy",
+  "license": {
+    "id": "CC0-1.0",
+    "author": "LuizMelo",
+    "source": "https://luizmelo.itch.io/",
+    "text": "原作者逐套授權來源（均標明 CC0）：\nHero Knight 2: https://luizmelo.itch.io/hero-knight-2\nMonsters Creatures Fantasy: https://luizmelo.itch.io/monsters-creatures-fantasy\nEvil Wizard: https://luizmelo.itch.io/evil-wizard\nEvil Wizard 2: https://luizmelo.itch.io/evil-wizard-2\n僅匯入已核對 PNG 素材，不匯入鏡像專案的程式碼。固定來源 Commit 及每個檔案的 SHA 由 manifest 記錄。"
+  },
+  "files": [
+    {
+      "path": "assets/luizmelo-fantasy/hero/attack.png",
+      "source": "https://raw.githubusercontent.com/chaurunda/ClickerGodot/c425114bfa522b1e57f0cfc4f486580a3210f36d/assets/Hero%20Knight%202/Sprites/Attack.png",
+      "size": 4074,
+      "sha": "f5062051f8a66d73816bf6e38c79ad036e0bf9af",
+      "crc32": "67e63319"
+    },
+    {
+      "path": "assets/luizmelo-fantasy/hero/dash.png",
+      "source": "https://raw.githubusercontent.com/chaurunda/ClickerGodot/c425114bfa522b1e57f0cfc4f486580a3210f36d/assets/Hero%20Knight%202/Sprites/Dash.png",
+      "size": 1942,
+      "sha": "03f11f9e4b1bd6cc4f9aae89726061b6f3416006",
+      "crc32": "a08e4df0"
+    },
+    {
+      "path": "assets/luizmelo-fantasy/hero/death.png",
+      "source": "https://raw.githubusercontent.com/chaurunda/ClickerGodot/c425114bfa522b1e57f0cfc4f486580a3210f36d/assets/Hero%20Knight%202/Sprites/Death.png",
+      "size": 5090,
+      "sha": "9d896b39239502ec7a1fedc4cb7ec0b325e5c726",
+      "crc32": "38b9929b"
+    },
+    {
+      "path": "assets/luizmelo-fantasy/hero/fall.png",
+      "source": "https://raw.githubusercontent.com/chaurunda/ClickerGodot/c425114bfa522b1e57f0cfc4f486580a3210f36d/assets/Hero%20Knight%202/Sprites/Fall.png",
+      "size": 2151,
+      "sha": "4264742429b82d76d5e6196a1fea3887f6763c3d",
+      "crc32": "64402fa9"
+    },
+    {
+      "path": "assets/luizmelo-fantasy/hero/idle.png",
+      "source": "https://raw.githubusercontent.com/chaurunda/ClickerGodot/c425114bfa522b1e57f0cfc4f486580a3210f36d/assets/Hero%20Knight%202/Sprites/Idle.png",
+      "size": 4370,
+      "sha": "39854d07d64662e02dea845503dfb902479b9164",
+      "crc32": "33fb32d3"
+    },
+    {
+      "path": "assets/luizmelo-fantasy/hero/jump.png",
+      "source": "https://raw.githubusercontent.com/chaurunda/ClickerGodot/c425114bfa522b1e57f0cfc4f486580a3210f36d/assets/Hero%20Knight%202/Sprites/Jump.png",
+      "size": 2105,
+      "sha": "6682439201d666f70df7b66fcb972ef09521b35f",
+      "crc32": "75b22732"
+    },
+    {
+      "path": "assets/luizmelo-fantasy/hero/run.png",
+      "source": "https://raw.githubusercontent.com/chaurunda/ClickerGodot/c425114bfa522b1e57f0cfc4f486580a3210f36d/assets/Hero%20Knight%202/Sprites/Run.png",
+      "size": 5085,
+      "sha": "24da8830463d5a2b329f3c4782d7d6b964f82750",
+      "crc32": "5475aee7"
+    },
+    {
+      "path": "assets/luizmelo-fantasy/hero/take-hit.png",
+      "source": "https://raw.githubusercontent.com/chaurunda/ClickerGodot/c425114bfa522b1e57f0cfc4f486580a3210f36d/assets/Hero%20Knight%202/Sprites/Take%20Hit.png",
+      "size": 3117,
+      "sha": "0961ed20bf29d1f3172b80c24bcbb3811cd7c648",
+      "crc32": "ceac80fb"
+    },
+    {
+      "path": "assets/luizmelo-fantasy/mage/attack.png",
+      "source": "https://raw.githubusercontent.com/chaurunda/ClickerGodot/c425114bfa522b1e57f0cfc4f486580a3210f36d/assets/Evil%20Wizard/Sprites/Attack.png",
+      "size": 6122,
+      "sha": "533fe37cda9ee9e46e72287763cb0987a65fcfea",
+      "crc32": "3d6f91e8"
+    },
+    {
+      "path": "assets/luizmelo-fantasy/mage/death.png",
+      "source": "https://raw.githubusercontent.com/chaurunda/ClickerGodot/c425114bfa522b1e57f0cfc4f486580a3210f36d/assets/Evil%20Wizard/Sprites/Death.png",
+      "size": 5204,
+      "sha": "1b9ab693c7a3f9381762b7985061440727511892",
+      "crc32": "1cff873f"
+    },
+    {
+      "path": "assets/luizmelo-fantasy/mage/idle.png",
+      "source": "https://raw.githubusercontent.com/chaurunda/ClickerGodot/c425114bfa522b1e57f0cfc4f486580a3210f36d/assets/Evil%20Wizard/Sprites/Idle.png",
+      "size": 5046,
+      "sha": "0abf6369cd5c4c94a5d02c753e62937499630a5f",
+      "crc32": "401fb0b5"
+    },
+    {
+      "path": "assets/luizmelo-fantasy/mage/move.png",
+      "source": "https://raw.githubusercontent.com/chaurunda/ClickerGodot/c425114bfa522b1e57f0cfc4f486580a3210f36d/assets/Evil%20Wizard/Sprites/Move.png",
+      "size": 5464,
+      "sha": "9998ea0bd06552bf43b92dd58488c94afd84a7af",
+      "crc32": "677a82c7"
+    },
+    {
+      "path": "assets/luizmelo-fantasy/mage/take-hit.png",
+      "source": "https://raw.githubusercontent.com/chaurunda/ClickerGodot/c425114bfa522b1e57f0cfc4f486580a3210f36d/assets/Evil%20Wizard/Sprites/Take%20Hit.png",
+      "size": 3823,
+      "sha": "1b48cee0ffc4606dc489c676549254aef718ea55",
+      "crc32": "a1fdee58"
+    },
+    {
+      "path": "assets/luizmelo-fantasy/boss/attack1.png",
+      "source": "https://raw.githubusercontent.com/chaurunda/ClickerGodot/c425114bfa522b1e57f0cfc4f486580a3210f36d/assets/Evil%20Wizard%202/Sprites/Attack1.png",
+      "size": 16720,
+      "sha": "f159b9897a2829b3001eb07d8b7ddc47e0242adf",
+      "crc32": "7d1581ed"
+    },
+    {
+      "path": "assets/luizmelo-fantasy/boss/attack2.png",
+      "source": "https://raw.githubusercontent.com/chaurunda/ClickerGodot/c425114bfa522b1e57f0cfc4f486580a3210f36d/assets/Evil%20Wizard%202/Sprites/Attack2.png",
+      "size": 17311,
+      "sha": "d3fe455b6d106309599109616f3c2a9319efb5d0",
+      "crc32": "fec75cae"
+    },
+    {
+      "path": "assets/luizmelo-fantasy/boss/death.png",
+      "source": "https://raw.githubusercontent.com/chaurunda/ClickerGodot/c425114bfa522b1e57f0cfc4f486580a3210f36d/assets/Evil%20Wizard%202/Sprites/Death.png",
+      "size": 11671,
+      "sha": "34d159d39859f280aa5162002f70efd5d1771f9e",
+      "crc32": "9f57109e"
+    },
+    {
+      "path": "assets/luizmelo-fantasy/boss/fall.png",
+      "source": "https://raw.githubusercontent.com/chaurunda/ClickerGodot/c425114bfa522b1e57f0cfc4f486580a3210f36d/assets/Evil%20Wizard%202/Sprites/Fall.png",
+      "size": 4019,
+      "sha": "82f121323b8d1348e55c8c2dbc181d254feb4489",
+      "crc32": "42153272"
+    },
+    {
+      "path": "assets/luizmelo-fantasy/boss/idle.png",
+      "source": "https://raw.githubusercontent.com/chaurunda/ClickerGodot/c425114bfa522b1e57f0cfc4f486580a3210f36d/assets/Evil%20Wizard%202/Sprites/Idle.png",
+      "size": 10208,
+      "sha": "c012d0835746182c29b1b1a95bc5c7b31432c76a",
+      "crc32": "060ee343"
+    },
+    {
+      "path": "assets/luizmelo-fantasy/boss/jump.png",
+      "source": "https://raw.githubusercontent.com/chaurunda/ClickerGodot/c425114bfa522b1e57f0cfc4f486580a3210f36d/assets/Evil%20Wizard%202/Sprites/Jump.png",
+      "size": 3892,
+      "sha": "86b3ca652aba6492c63b35995cba0fb9ceef7d30",
+      "crc32": "4fe447dd"
+    },
+    {
+      "path": "assets/luizmelo-fantasy/boss/run.png",
+      "source": "https://raw.githubusercontent.com/chaurunda/ClickerGodot/c425114bfa522b1e57f0cfc4f486580a3210f36d/assets/Evil%20Wizard%202/Sprites/Run.png",
+      "size": 10623,
+      "sha": "5eef5da31e61ef376c06e3ae60cff111160fbb2c",
+      "crc32": "28cf8934"
+    },
+    {
+      "path": "assets/luizmelo-fantasy/boss/take-hit.png",
+      "source": "https://raw.githubusercontent.com/chaurunda/ClickerGodot/c425114bfa522b1e57f0cfc4f486580a3210f36d/assets/Evil%20Wizard%202/Sprites/Take%20hit.png",
+      "size": 5189,
+      "sha": "ed94e5b67a1c4cd9b63dd7f73024267480fd6de2",
+      "crc32": "1deb9191"
+    },
+    {
+      "path": "assets/luizmelo-fantasy/flying-eye/attack.png",
+      "source": "https://raw.githubusercontent.com/Miziziziz/TwitchChatPlatformer/426c7d71325282d31dd7df98ba37c50b61726239/art/Monsters_Creatures_Fantasy/Flying%20eye/Attack.png",
+      "size": 3492,
+      "sha": "1865f4894f4c337350214fb252c9f14ccb041e26",
+      "crc32": "1b55dac3"
+    },
+    {
+      "path": "assets/luizmelo-fantasy/flying-eye/death.png",
+      "source": "https://raw.githubusercontent.com/Miziziziz/TwitchChatPlatformer/426c7d71325282d31dd7df98ba37c50b61726239/art/Monsters_Creatures_Fantasy/Flying%20eye/Death.png",
+      "size": 2242,
+      "sha": "cd631da23b90a4db93cc32439c2681034f7b67d2",
+      "crc32": "e8ec5135"
+    },
+    {
+      "path": "assets/luizmelo-fantasy/flying-eye/flight.png",
+      "source": "https://raw.githubusercontent.com/Miziziziz/TwitchChatPlatformer/426c7d71325282d31dd7df98ba37c50b61726239/art/Monsters_Creatures_Fantasy/Flying%20eye/Flight.png",
+      "size": 3508,
+      "sha": "cd6d5de12b083ea15567adb42c94e0a6b4b0d0ad",
+      "crc32": "f77c61c1"
+    },
+    {
+      "path": "assets/luizmelo-fantasy/flying-eye/take-hit.png",
+      "source": "https://raw.githubusercontent.com/Miziziziz/TwitchChatPlatformer/426c7d71325282d31dd7df98ba37c50b61726239/art/Monsters_Creatures_Fantasy/Flying%20eye/Take%20Hit.png",
+      "size": 2104,
+      "sha": "ca18caa90bcbdd9511f4e34519433286f3dba319",
+      "crc32": "09766e7a"
+    },
+    {
+      "path": "assets/luizmelo-fantasy/goblin/attack.png",
+      "source": "https://raw.githubusercontent.com/Miziziziz/TwitchChatPlatformer/426c7d71325282d31dd7df98ba37c50b61726239/art/Monsters_Creatures_Fantasy/Goblin/Attack.png",
+      "size": 4967,
+      "sha": "3d1457e13dd6a6f1888963f9a434d9835f141207",
+      "crc32": "0da319c0"
+    },
+    {
+      "path": "assets/luizmelo-fantasy/goblin/death.png",
+      "source": "https://raw.githubusercontent.com/Miziziziz/TwitchChatPlatformer/426c7d71325282d31dd7df98ba37c50b61726239/art/Monsters_Creatures_Fantasy/Goblin/Death.png",
+      "size": 2935,
+      "sha": "2d91ef672aa7b8015d88821464edb667dfbb6996",
+      "crc32": "59fb3171"
+    },
+    {
+      "path": "assets/luizmelo-fantasy/goblin/idle.png",
+      "source": "https://raw.githubusercontent.com/Miziziziz/TwitchChatPlatformer/426c7d71325282d31dd7df98ba37c50b61726239/art/Monsters_Creatures_Fantasy/Goblin/Idle.png",
+      "size": 2573,
+      "sha": "47e42648efb4d0a540e34c455c1473521e50aa30",
+      "crc32": "0a3f30ad"
+    },
+    {
+      "path": "assets/luizmelo-fantasy/goblin/run.png",
+      "source": "https://raw.githubusercontent.com/Miziziziz/TwitchChatPlatformer/426c7d71325282d31dd7df98ba37c50b61726239/art/Monsters_Creatures_Fantasy/Goblin/Run.png",
+      "size": 4883,
+      "sha": "1edb74f7523f689cc9620006cf1794178ba24169",
+      "crc32": "9836c8fb"
+    },
+    {
+      "path": "assets/luizmelo-fantasy/goblin/take-hit.png",
+      "source": "https://raw.githubusercontent.com/Miziziziz/TwitchChatPlatformer/426c7d71325282d31dd7df98ba37c50b61726239/art/Monsters_Creatures_Fantasy/Goblin/Take%20Hit.png",
+      "size": 3039,
+      "sha": "da5458d2fc834768e23361f9caa32f0cf2b1f8ee",
+      "crc32": "1578a181"
+    },
+    {
+      "path": "assets/luizmelo-fantasy/mushroom/attack.png",
+      "source": "https://raw.githubusercontent.com/Miziziziz/TwitchChatPlatformer/426c7d71325282d31dd7df98ba37c50b61726239/art/Monsters_Creatures_Fantasy/Mushroom/Attack.png",
+      "size": 3937,
+      "sha": "df07e60257b5f6ed6337d14e5ac709e0dd19bc0b",
+      "crc32": "a89dd98b"
+    },
+    {
+      "path": "assets/luizmelo-fantasy/mushroom/death.png",
+      "source": "https://raw.githubusercontent.com/Miziziziz/TwitchChatPlatformer/426c7d71325282d31dd7df98ba37c50b61726239/art/Monsters_Creatures_Fantasy/Mushroom/Death.png",
+      "size": 2490,
+      "sha": "5ef0acd4b805aebfe78da57555d8a856b727f3e2",
+      "crc32": "a6feca88"
+    },
+    {
+      "path": "assets/luizmelo-fantasy/mushroom/idle.png",
+      "source": "https://raw.githubusercontent.com/Miziziziz/TwitchChatPlatformer/426c7d71325282d31dd7df98ba37c50b61726239/art/Monsters_Creatures_Fantasy/Mushroom/Idle.png",
+      "size": 1737,
+      "sha": "672efbf7d9b64a3ab8c6654af0c1dae8c0b2a45a",
+      "crc32": "63acf513"
+    },
+    {
+      "path": "assets/luizmelo-fantasy/mushroom/run.png",
+      "source": "https://raw.githubusercontent.com/Miziziziz/TwitchChatPlatformer/426c7d71325282d31dd7df98ba37c50b61726239/art/Monsters_Creatures_Fantasy/Mushroom/Run.png",
+      "size": 3415,
+      "sha": "ec7d5a138efd8160be98f4b876137fe4bd8444be",
+      "crc32": "cd3af324"
+    },
+    {
+      "path": "assets/luizmelo-fantasy/mushroom/take-hit.png",
+      "source": "https://raw.githubusercontent.com/Miziziziz/TwitchChatPlatformer/426c7d71325282d31dd7df98ba37c50b61726239/art/Monsters_Creatures_Fantasy/Mushroom/Take%20Hit.png",
+      "size": 2333,
+      "sha": "7846e5caef6a085d41a5f4d03f5788ccd6a68c0d",
+      "crc32": "e297946b"
+    },
+    {
+      "path": "assets/luizmelo-fantasy/skeleton/attack.png",
+      "source": "https://raw.githubusercontent.com/Miziziziz/TwitchChatPlatformer/426c7d71325282d31dd7df98ba37c50b61726239/art/Monsters_Creatures_Fantasy/Skeleton/Attack.png",
+      "size": 5605,
+      "sha": "c855a326aca416c1e5043474b2ad83f301c3adfd",
+      "crc32": "e8b7ab9e"
+    },
+    {
+      "path": "assets/luizmelo-fantasy/skeleton/death.png",
+      "source": "https://raw.githubusercontent.com/Miziziziz/TwitchChatPlatformer/426c7d71325282d31dd7df98ba37c50b61726239/art/Monsters_Creatures_Fantasy/Skeleton/Death.png",
+      "size": 3513,
+      "sha": "4131c3d2526d7387c6586eb196595056f3d22a6b",
+      "crc32": "d58928a7"
+    },
+    {
+      "path": "assets/luizmelo-fantasy/skeleton/idle.png",
+      "source": "https://raw.githubusercontent.com/Miziziziz/TwitchChatPlatformer/426c7d71325282d31dd7df98ba37c50b61726239/art/Monsters_Creatures_Fantasy/Skeleton/Idle.png",
+      "size": 2767,
+      "sha": "f70c60c2cc5e8c8c8011946e7c423c5c3418f605",
+      "crc32": "7b426053"
+    },
+    {
+      "path": "assets/luizmelo-fantasy/skeleton/shield.png",
+      "source": "https://raw.githubusercontent.com/Miziziziz/TwitchChatPlatformer/426c7d71325282d31dd7df98ba37c50b61726239/art/Monsters_Creatures_Fantasy/Skeleton/Shield.png",
+      "size": 2510,
+      "sha": "ecf9d6f0d7b194a6075dad970000856c6440f422",
+      "crc32": "f35ada56"
+    },
+    {
+      "path": "assets/luizmelo-fantasy/skeleton/take-hit.png",
+      "source": "https://raw.githubusercontent.com/Miziziziz/TwitchChatPlatformer/426c7d71325282d31dd7df98ba37c50b61726239/art/Monsters_Creatures_Fantasy/Skeleton/Take%20Hit.png",
+      "size": 3425,
+      "sha": "707370f06d1d6f28ac3cf1ad2b044e38111a4ddf",
+      "crc32": "f3750ef3"
+    },
+    {
+      "path": "assets/luizmelo-fantasy/skeleton/walk.png",
+      "source": "https://raw.githubusercontent.com/Miziziziz/TwitchChatPlatformer/426c7d71325282d31dd7df98ba37c50b61726239/art/Monsters_Creatures_Fantasy/Skeleton/Walk.png",
+      "size": 2793,
+      "sha": "8ccc7b1c09d5836974759b1dc35ce7b81e0c44a3",
+      "crc32": "0e00eafd"
+    }
+  ]
+}
