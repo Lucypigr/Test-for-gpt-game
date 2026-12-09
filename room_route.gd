@@ -5,7 +5,7 @@ var rng := RandomNumberGenerator.new()
 
 func begin(run_seed: int) -> Dictionary:
 	rng.seed = run_seed
-	return {"title": "Cemetery Gate", "kind": "entrance", "depth": 1, "width": 1600, "layout": -1, "points": [190, 590, 880], "hp": 51, "embers": 3, "heal": 0}
+	return {"title": "墓園入口", "kind": "entrance", "depth": 1, "width": 1600, "layout": -1, "points": [190, 590, 880], "hp": 51, "embers": 3, "heal": 0}
 
 func next_options(depth: int) -> Array[Dictionary]:
 	if depth >= ROOM_COUNT:
@@ -16,12 +16,12 @@ func next_options(depth: int) -> Array[Dictionary]:
 	return [_make_room(next_depth, false), _make_room(next_depth, true)]
 
 func _boss_room(elite: bool) -> Dictionary:
-	return {"title": "Cursed Throne" if elite else "Warden's Gate", "kind": "boss_elite" if elite else "boss", "depth": ROOM_COUNT, "width": 880, "layout": -2, "points": [550], "hp": 290 if elite else 230, "embers": 20 if elite else 12, "heal": 0}
+	return {"title": "詛咒王座" if elite else "守衛之門", "kind": "boss_elite" if elite else "boss", "depth": ROOM_COUNT, "width": 880, "layout": -2, "points": [550], "hp": 290 if elite else 230, "embers": 20 if elite else 12, "heal": 0}
 
 func _make_room(depth: int, elite: bool) -> Dictionary:
 	var widths := [960, 1120, 1280]
-	var normal_names := ["Forgotten Graves", "Broken Chapel", "Silent Courtyard"]
-	var elite_names := ["Crimson Crypt", "Ashen Catacomb", "Moonlit Ossuary"]
+	var normal_names := ["遺忘墓地", "破敗教堂", "寂靜庭院"]
+	var elite_names := ["血色墓穴", "灰燼地窖", "月下骨堂"]
 	var variant := rng.randi_range(0, 2)
 	var width: int = widths[rng.randi_range(0, widths.size() - 1)]
 	var count := (3 if elite else 2) + rng.randi_range(0, 1)

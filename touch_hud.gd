@@ -1,6 +1,8 @@
 extends Control
 
 const Upgrades := preload("res://upgrades.gd")
+const ChineseFont := preload("res://ui_font_zh.gd")
+var zh_font: FontFile
 
 var player: CharacterBody2D
 var world: Node2D
@@ -10,6 +12,7 @@ var mouse_pos := Vector2.ZERO
 const RADIUS := 24.0
 
 func _ready() -> void:
+	zh_font = ChineseFont.create_font()
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	resized.connect(queue_redraw)
 
@@ -122,13 +125,15 @@ func _update_controls() -> void:
 	queue_redraw()
 
 func _draw() -> void:
-	var font := ThemeDB.fallback_font
-	draw_string(font, Vector2(15, 22), "ASHBOUND", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("#e6c6ac"))
-	draw_string(font, Vector2(15, 36), "%s  /  M06" % String(world.current_room.get("title", "Cemetery")).to_upper() if is_instance_valid(world) else "CEMETERY", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#9b93a2"))
-	draw_string(font, Vector2(15, 49), "A/D move   SPACE jump   J strike   K dash   L skill", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#9b93a2"))
+	var font := zh_font
+	if font == null:
+		return
+	draw_string(font, Vector2(15, 22), "灰燼之誓", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("#e6c6ac"))
+	draw_string(font, Vector2(15, 36), String(world.current_room.get("title", "墓園")) if is_instance_valid(world) else "墓園", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#9b93a2"))
+	draw_string(font, Vector2(15, 49), "A/D 移動  空白鍵 跳躍  J 攻擊  K 衝刺  L 技能", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#9b93a2"))
 	if is_instance_valid(world):
-		draw_string(font, Vector2(size.x - 170, 22), "FOES  %d / %d" % [world.alive_count, world.enemies.size()], HORIZONTAL_ALIGNMENT_RIGHT, 154, 14, Color("#e6c6ac"))
-		draw_string(font, Vector2(size.x - 170, 39), "ROOM %d/4  |  EMBERS %d" % [world.room_depth, world.embers], HORIZONTAL_ALIGNMENT_RIGHT, 154, 10, Color("#b2a2b6"))
+		draw_string(font, Vector2(size.x - 170, 22), "敵人  %d / %d" % [world.alive_count, world.enemies.size()], HORIZONTAL_ALIGNMENT_RIGHT, 154, 14, Color("#e6c6ac"))
+		draw_string(font, Vector2(size.x - 170, 39), "房間 %d/4  |  餘燼 %d" % [world.room_depth, world.embers], HORIZONTAL_ALIGNMENT_RIGHT, 154, 10, Color("#b2a2b6"))
 	if is_instance_valid(world):
 		for i in range(3):
 			draw_line(Vector2(size.x * 0.5 - 39 + i * 26, 23), Vector2(size.x * 0.5 - 13 + i * 26, 23), Color("#655365"), 2.0)
@@ -140,7 +145,7 @@ func _draw() -> void:
 		var boss = world.boss
 		var bar := Rect2(size.x * 0.5 - 105, 105, 210, 7)
 		var accent := Color("#f17b76") if boss.phase == 2 else Color("#c9a2ba")
-		draw_string(font, bar.position + Vector2(0, -5), "GRAVE WARDEN  /  PHASE %d" % boss.phase, HORIZONTAL_ALIGNMENT_CENTER, bar.size.x, 11, accent)
+		draw_string(font, bar.position + Vector2(0, -5), "墓穴守衛  ／  第 %d 階段" % boss.phase, HORIZONTAL_ALIGNMENT_CENTER, bar.size.x, 11, accent)
 		draw_rect(bar, Color("#2e202d"))
 		draw_rect(Rect2(bar.position, Vector2(bar.size.x * float(boss.hp) / boss.max_hp, bar.size.y)), accent)
 		draw_rect(bar, Color("#8c685f"), false, 1)
@@ -151,28 +156,28 @@ func _draw() -> void:
 		draw_rect(Rect2(15, 55, 100, 5), Color("#332631"))
 		draw_rect(Rect2(15, 55, player.combat.hp, 5), Color("#c96962"))
 		var weapon_name: String = Upgrades.ITEMS[player.combat.weapon]["name"]
-		var skill_name: String = "No skill" if player.combat.skill == "" else Upgrades.ITEMS[player.combat.skill]["name"]
+		var skill_name: String = "尚無技能" if player.combat.skill == "" else Upgrades.ITEMS[player.combat.skill]["name"]
 		draw_string(font, Vector2(15, 73), "%s  |  %s" % [weapon_name, skill_name], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#e6c6ac"))
 		var relic_text := ""
 		for item in player.combat.relics:
-			relic_text += "%s x%d  " % [Upgrades.ITEMS[item]["name"], player.combat.relics[item]]
+			relic_text += "%s ×%d  " % [Upgrades.ITEMS[item]["name"], player.combat.relics[item]]
 		draw_string(font, Vector2(15, 86), relic_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#b8d5b0"))
 	for i in range(6):
 		draw_circle(c[i], RADIUS, Color(0.2, 0.19, 0.25, 0.88 if active[i] else 0.56))
 		draw_arc(c[i], RADIUS, 0, TAU, 32, Color("#9b93a2"), 1.0, true)
-		if i >= 3:
-			var label: String = ["STRIKE", "DASH", "SKILL"][i - 3]
+		if i >= 2:
+			var label: String = ["跳躍", "攻擊", "衝刺", "技能"][i - 2]
 			var color := Color("#e6c6ac")
 			if i == 5 and is_instance_valid(player):
 				if player.combat.skill == "":
-					label = "LOCKED"
+					label = "未解鎖"
 					color = Color("#8b8393")
 				elif player.combat.skill_cooldown > 0.0:
-					label = "%.1fs" % player.combat.skill_cooldown
+					label = "%.1f 秒" % player.combat.skill_cooldown
 					draw_arc(c[i], RADIUS - 3, -PI / 2, -PI / 2 + TAU * (1.0 - player.combat.skill_cooldown / player.combat.skill_interval()), 32, Color("#c9a6fa"), 2.5, true)
 				else:
 					color = Color("#c9a6fa")
-			draw_string(font, c[i] + Vector2(-19, 4), label, HORIZONTAL_ALIGNMENT_CENTER, 38, 10, color)
+			draw_string(font, c[i] + Vector2(-19, 4), label, HORIZONTAL_ALIGNMENT_CENTER, 38, 12, color)
 			continue
 		var dir: Vector2 = [Vector2.LEFT, Vector2.RIGHT, Vector2.UP][i]
 		var tip := c[i] + dir * 9.0
@@ -185,26 +190,26 @@ func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.04, 0.025, 0.07, 0.91))
 		var center := size * 0.5
 		if world.run_state == "reward":
-			draw_string(font, center + Vector2(-280, -110), "CHOOSE A BOON", HORIZONTAL_ALIGNMENT_CENTER, 560, 25, Color("#ffd293"))
-			draw_string(font, center + Vector2(-280, -83), "Choose one reward before your next room", HORIZONTAL_ALIGNMENT_CENTER, 560, 12, Color("#e6c6ac"))
+			draw_string(font, center + Vector2(-280, -110), "選擇強化", HORIZONTAL_ALIGNMENT_CENTER, 560, 25, Color("#ffd293"))
+			draw_string(font, center + Vector2(-280, -83), "選擇一項獎勵，再前往下一個房間", HORIZONTAL_ALIGNMENT_CENTER, 560, 12, Color("#e6c6ac"))
 			for i in range(world.reward_options.size()):
 				var item: Dictionary = Upgrades.ITEMS[world.reward_options[i]]
 				var rect := reward_rect(i)
 				var accent: Color = [Color("#edb984"), Color("#c9a6fa"), Color("#b8d5b0")][i]
 				draw_rect(rect, Color("#302537"))
 				draw_rect(rect, accent, false, 1.5)
-				draw_string(font, rect.position + Vector2(10, 22), "%d / %s" % [i + 1, item.kind], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, accent)
+				draw_string(font, rect.position + Vector2(10, 22), "%d / %s" % [i + 1, {"WEAPON": "武器", "SKILL": "技能", "RELIC": "遺物"}[item.kind]], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, accent)
 				var symbol := rect.position + Vector2(rect.size.x * 0.5, 43)
 				draw_colored_polygon(PackedVector2Array([symbol + Vector2(0, -11), symbol + Vector2(9, 0), symbol + Vector2(0, 11), symbol + Vector2(-9, 0)]), accent)
 				draw_string(font, rect.position + Vector2(0, 72), item.name, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 15, Color("#fff0dc"))
 				var lines: PackedStringArray = String(item.desc).split("|")
 				for line in range(lines.size()):
 					draw_string(font, rect.position + Vector2(0, 91 + line * 14), lines[line], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 10, Color("#e6c6ac"))
-				draw_string(font, rect.position + Vector2(0, 143), "TAP / KEY %d" % (i + 1), HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 10, accent)
+				draw_string(font, rect.position + Vector2(0, 143), "點選／按 %d" % (i + 1), HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 10, accent)
 			return
 		if world.run_state == "route":
-			draw_string(font, center + Vector2(-240, -104), "CHOOSE YOUR PATH", HORIZONTAL_ALIGNMENT_CENTER, 480, 25, Color("#ffd293"))
-			draw_string(font, center + Vector2(-240, -79), "Room %d cleared  |  HP %d / 100  |  Embers %d" % [world.room_depth, player.combat.hp, world.embers], HORIZONTAL_ALIGNMENT_CENTER, 480, 12, Color("#e6c6ac"))
+			draw_string(font, center + Vector2(-240, -104), "選擇前進路線", HORIZONTAL_ALIGNMENT_CENTER, 480, 25, Color("#ffd293"))
+			draw_string(font, center + Vector2(-240, -79), "第 %d 房清除  |  生命 %d / 100  |  餘燼 %d" % [world.room_depth, player.combat.hp, world.embers], HORIZONTAL_ALIGNMENT_CENTER, 480, 12, Color("#e6c6ac"))
 			for i in range(world.route_options.size()):
 				var option: Dictionary = world.route_options[i]
 				var rect := route_rect(i)
@@ -213,16 +218,16 @@ func _draw() -> void:
 				var accent := Color("#ed8274") if elite else Color("#b8d5b0")
 				draw_rect(rect, Color("#322333") if elite else Color("#26332f"))
 				draw_rect(rect, accent, false, 1.5)
-				draw_string(font, rect.position + Vector2(12, 23), "%d  /  %s" % [i + 1, ("ELITE BOSS" if elite else "BOSS") if is_boss else ("ELITE" if elite else "COMBAT")], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, accent)
+				draw_string(font, rect.position + Vector2(12, 23), "%d  /  %s" % [i + 1, ("精英首領" if elite else "首領") if is_boss else ("精英房" if elite else "戰鬥房")], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, accent)
 				draw_string(font, rect.position + Vector2(12, 49), String(option["title"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color("#fff0dc"))
-				draw_string(font, rect.position + Vector2(12, 76), "Warden  |  %d HP" % option["hp"] if is_boss else "%d foes  |  %d HP each" % [option["points"].size(), option["hp"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("#e6c6ac"))
-				draw_string(font, rect.position + Vector2(12, 98), "Clear: +%d embers, +%d HP" % [option["embers"], option["heal"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, accent)
-				draw_string(font, rect.position + Vector2(12, 119), "TAP / KEY %d" % (i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#b2a2b6"))
+				draw_string(font, rect.position + Vector2(12, 76), "墓穴守衛  |  生命 %d" % option["hp"] if is_boss else "%d 名敵人  |  每名生命 %d" % [option["points"].size(), option["hp"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("#e6c6ac"))
+				draw_string(font, rect.position + Vector2(12, 98), "通關：餘燼 +%d，生命 +%d" % [option["embers"], option["heal"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, accent)
+				draw_string(font, rect.position + Vector2(12, 119), "點選／按 %d" % (i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#b2a2b6"))
 			return
 		var win: bool = world.run_state == "cleared"
-		draw_string(font, center + Vector2(-160, -40), "RUN CLEARED" if win else "YOU FELL", HORIZONTAL_ALIGNMENT_CENTER, 320, 25, Color("#ffd293") if win else Color("#f07b76"))
-		draw_string(font, center + Vector2(-210, -12), "Room %d/4  |  Embers %d  |  Attempt %d" % [world.room_depth, world.embers, world.attempt], HORIZONTAL_ALIGNMENT_CENTER, 420, 13, Color("#e6c6ac"))
-		draw_string(font, center + Vector2(-210, 9), "Begin a new route" if win else "The cemetery awaits your return.", HORIZONTAL_ALIGNMENT_CENTER, 420, 12, Color("#b2a2b6"))
+		draw_string(font, center + Vector2(-160, -40), "冒險通關" if win else "你已陣亡", HORIZONTAL_ALIGNMENT_CENTER, 320, 25, Color("#ffd293") if win else Color("#f07b76"))
+		draw_string(font, center + Vector2(-210, -12), "房間 %d/4  |  餘燼 %d  |  第 %d 次冒險" % [world.room_depth, world.embers, world.attempt], HORIZONTAL_ALIGNMENT_CENTER, 420, 13, Color("#e6c6ac"))
+		draw_string(font, center + Vector2(-210, 9), "開始新的冒險" if win else "墓園等待你的歸來。", HORIZONTAL_ALIGNMENT_CENTER, 420, 12, Color("#b2a2b6"))
 		draw_rect(retry_rect(), Color("#513245"))
 		draw_rect(retry_rect(), Color("#d7a77e"), false, 1.5)
-		draw_string(font, retry_rect().position + Vector2(0, 25), "RETRY / R", HORIZONTAL_ALIGNMENT_CENTER, retry_rect().size.x, 15, Color("#fff0dc"))
+		draw_string(font, retry_rect().position + Vector2(0, 25), "再戰／R", HORIZONTAL_ALIGNMENT_CENTER, retry_rect().size.x, 15, Color("#fff0dc"))

@@ -1,14 +1,14 @@
 extends RefCounted
 
 const ITEMS := {
-	"rapier": {"name": "Grave Needle", "kind": "WEAPON", "desc": "Fast strikes|Longer reach|Lighter damage"},
-	"cleaver": {"name": "Grave Cleaver", "kind": "WEAPON", "desc": "Heavy strikes|Higher damage|Slower swings"},
-	"blade": {"name": "Ashblade", "kind": "WEAPON", "desc": "Balanced damage|Balanced speed|Balanced reach"},
-	"flame": {"name": "Cinder Wave", "kind": "SKILL", "desc": "Forward fire wave|42 damage / 130 range|5 sec cooldown"},
-	"nova": {"name": "Grave Nova", "kind": "SKILL", "desc": "Blast on both sides|32 damage / 86 range|4 sec cooldown"},
-	"fang": {"name": "Ember Fang", "kind": "RELIC", "desc": "+20% melee damage|Stacks each time|Lasts the whole run"},
-	"feather": {"name": "Wraith Feather", "kind": "RELIC", "desc": "-20% dash cooldown|Stacks each time|Lasts the whole run"},
-	"heart": {"name": "Hollow Heart", "kind": "RELIC", "desc": "+10 heal on room clear|Stacks each time|Lasts the whole run"}
+	"rapier": {"name": "墓穴刺劍", "kind": "WEAPON", "desc": "快速連擊|攻擊距離較長|單次傷害較低"},
+	"cleaver": {"name": "墓穴重刃", "kind": "WEAPON", "desc": "沉重斬擊|傷害較高|攻擊速度較慢"},
+	"blade": {"name": "灰燼劍", "kind": "WEAPON", "desc": "均衡傷害|均衡速度|均衡距離"},
+	"flame": {"name": "灰燼波", "kind": "SKILL", "desc": "向前釋放火焰|傷害 42／距離 130|冷卻 5 秒"},
+	"nova": {"name": "幽冥爆發", "kind": "SKILL", "desc": "雙向範圍爆發|傷害 32／距離 86|冷卻 4 秒"},
+	"fang": {"name": "灰燼之牙", "kind": "RELIC", "desc": "近戰傷害 +20%|可重複疊加|本輪持續生效"},
+	"feather": {"name": "幽魂之羽", "kind": "RELIC", "desc": "衝刺冷卻減少 20%|可重複疊加|本輪持續生效"},
+	"heart": {"name": "空洞之心", "kind": "RELIC", "desc": "清除房間額外回血 10|可重複疊加|本輪持續生效"}
 }
 
 var rng := RandomNumberGenerator.new()

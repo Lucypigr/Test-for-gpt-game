@@ -1,7 +1,7 @@
 config_version=5
 
 [application]
-config/name="Ashbound"
+config/name="灰燼之誓 Ashbound"
 run/main_scene="res://main.tscn"
 
 [display]
