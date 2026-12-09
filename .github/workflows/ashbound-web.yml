@@ -5,7 +5,7 @@ on:
       game_ref:
         description: Tested game commit or branch
         required: true
-        default: f9008aa4b671d62f841dbf7457c39800d603232a
+        default: 7c8f4d9b208c2056c1f1b455e96a72fa124fa27a
         type: string
   workflow_run:
     workflows: ["GameDev Bridge Godot checks"]
@@ -29,7 +29,7 @@ jobs:
     timeout-minutes: 20
     env:
       GODOT_VERSION: 4.4.1
-      GAME_REF: ${{ github.event.workflow_run.head_sha || inputs.game_ref || 'f9008aa4b671d62f841dbf7457c39800d603232a' }}
+      GAME_REF: ${{ github.event.workflow_run.head_sha || inputs.game_ref || '7c8f4d9b208c2056c1f1b455e96a72fa124fa27a' }}
     steps:
       - name: Checkout tested game
         uses: actions/checkout@v4
@@ -109,14 +109,23 @@ jobs:
           progressive_web_app/enabled=false
           progressive_web_app/ensure_cross_origin_isolation_headers=false
           PRESET
-          mkdir -p "$RUNNER_TEMP/ashbound-web"
+          SHA="$(git rev-parse HEAD)"
+          WEB_ROOT="$RUNNER_TEMP/ashbound-web"
+          BUILD_DIR="$WEB_ROOT/builds/$SHA"
+          mkdir -p "$BUILD_DIR"
           "$GODOT_BIN" --headless --editor --path . --import
-          "$GODOT_BIN" --headless --path . --export-release Web "$RUNNER_TEMP/ashbound-web/index.html"
-          test -s "$RUNNER_TEMP/ashbound-web/index.html"
-          test -s "$RUNNER_TEMP/ashbound-web/index.wasm"
-          test -s "$RUNNER_TEMP/ashbound-web/index.pck"
-          touch "$RUNNER_TEMP/ashbound-web/.nojekyll"
-          git rev-parse HEAD > "$RUNNER_TEMP/ashbound-web/version.txt"
+          "$GODOT_BIN" --headless --path . --export-release Web "$BUILD_DIR/index.html"
+          test -s "$BUILD_DIR/index.html"
+          test -s "$BUILD_DIR/index.wasm"
+          test -s "$BUILD_DIR/index.pck"
+          # Version every resource URL to avoid stale mobile browser caches.
+          cat > "$WEB_ROOT/index.html" <<HTML
+          <!doctype html>
+          <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="refresh" content="0;url=builds/$SHA/"><title>Ashbound</title></head>
+          <body style="background:#15101e;color:#eee;font:18px system-ui"><p>Loading Ashbound… <a style="color:#e9b9a1" href="builds/$SHA/">Play current build</a></p><small>Version $SHA</small></body></html>
+          HTML
+          touch "$WEB_ROOT/.nojekyll"
+          printf '%s\n' "$SHA" > "$WEB_ROOT/version.txt"
       - name: Upload playable Web artifact
         uses: actions/upload-pages-artifact@v3
         with:
