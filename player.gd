@@ -10,6 +10,8 @@ const JUMP_SPEED := -340.0
 const COYOTE := 0.10
 const BUFFER := 0.12
 
+var defeated := false
+var run_locked := false
 var touch_left := false
 var touch_right := false
 var touch_jump := false
@@ -34,6 +36,12 @@ func _ready() -> void:
 	add_child(hitbox)
 
 func _physics_process(delta: float) -> void:
+	if combat.hp <= 0:
+		defeated = true
+	if defeated or run_locked:
+		velocity = Vector2.ZERO
+		queue_redraw()
+		return
 	var axis := Input.get_axis("move_left", "move_right")
 	if touch_left or touch_right:
 		axis = float(touch_right) - float(touch_left)
@@ -47,10 +55,6 @@ func _physics_process(delta: float) -> void:
 	if frozen:
 		queue_redraw()
 		return
-	if combat.hp <= 0:
-		position = Vector2(96, 270)
-		velocity = Vector2.ZERO
-		combat.reset()
 	if combat.dash_left > 0.0:
 		_facing = combat.dash_dir
 		velocity = Vector2(combat.dash_dir * Combat.DASH_SPEED, 0.0)
@@ -98,6 +102,8 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 func _art_texture() -> Texture2D:
+	if defeated:
+		return HURT
 	if combat.hurt_left > 0.40:
 		return HURT
 	if combat.stage > 0:
@@ -131,5 +137,32 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 
 func receive_damage(amount: int) -> bool:
-	return combat.receive_damage(amount)
+	if defeated or run_locked:
+		return false
+	var applied: bool = combat.receive_damage(amount)
+	if combat.hp <= 0:
+		defeated = true
+		combat.stage = 0
+		combat.dash_left = 0.0
+		velocity = Vector2.ZERO
+	return applied
+
+func reset_for_run(spawn: Vector2) -> void:
+	position = spawn
+	velocity = Vector2.ZERO
+	defeated = false
+	run_locked = false
+	combat.reset()
+	_coyote = 0.0
+	_buffer = 0.0
+	_facing = 1.0
+	_attack_held = Input.is_action_pressed("attack")
+	_dash_held = Input.is_action_pressed("dash")
+	_jump_held = Input.is_action_pressed("jump")
+	touch_left = false
+	touch_right = false
+	touch_jump = false
+	touch_attack = false
+	touch_dash = false
+
 

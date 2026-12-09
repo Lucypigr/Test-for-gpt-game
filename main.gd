@@ -18,6 +18,14 @@ const THINGS := [
 var player: CharacterBody2D
 var camera: Camera2D
 var hud: Control
+# Tests exercise the original passive target fixture without altering production combat.
+var training_mode := false
+var enemies: Array[CharacterBody2D] = []
+var run_state := "active"
+var alive_count := 0
+var attempt := 1
+const ENEMY_POINTS := [190, 590, 880]
+const SPAWN := Vector2(96, 270)
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -34,7 +42,7 @@ func _ready() -> void:
 		add_child(body)
 	player = Player.new()
 	player.name = "Player"
-	player.position = Vector2(96, 270)
+	player.position = SPAWN
 	add_child(player)
 	camera = Camera2D.new()
 	camera.name = "Camera"
@@ -46,15 +54,13 @@ func _ready() -> void:
 	camera.position_smoothing_speed = 8.0
 	player.add_child(camera)
 	camera.make_current()
-	for x in [190, 590, 880]:
-		var dummy := Dummy.new()
-		dummy.position = Vector2(x, 270)
-		add_child(dummy)
+	_spawn_enemies()
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	hud = TouchHUD.new()
 	hud.name = "HUD"
 	hud.player = player
+	hud.world = self
 	layer.add_child(hud)
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
@@ -68,7 +74,48 @@ const STATUE := preload("res://assets/cemetery/statue.png")
 const BUSH := preload("res://assets/cemetery/bush-small.png")
 const STONE := preload("res://assets/cemetery/stone-1.png")
 
+func _spawn_enemies() -> void:
+	for x in ENEMY_POINTS:
+		var enemy := Dummy.new()
+		enemy.position = Vector2(x, 270)
+		enemy.ai_enabled = not training_mode
+		enemy.hp = 51 if not training_mode else 90
+		enemy.target = player
+		enemies.append(enemy)
+		add_child(enemy)
+	alive_count = enemies.size()
+
+func restart_run() -> void:
+	if run_state == "active":
+		return
+	for enemy in enemies:
+		remove_child(enemy)
+		enemy.queue_free()
+	enemies.clear()
+	attempt += 1
+	run_state = "active"
+	player.reset_for_run(SPAWN)
+	_spawn_enemies()
+	camera.reset_smoothing()
+	hud.reset_controls()
+	hud.queue_redraw()
+
 func _process(_delta: float) -> void:
+	alive_count = 0
+	for enemy in enemies:
+		if is_instance_valid(enemy) and enemy.hp > 0:
+			alive_count += 1
+	if run_state == "active" and not training_mode:
+		if player.defeated:
+			run_state = "defeat"
+			player.run_locked = true
+			hud.reset_controls()
+		elif alive_count == 0:
+			run_state = "cleared"
+			player.run_locked = true
+			player.combat.stage = 0
+			player.combat.dash_left = 0.0
+			hud.reset_controls()
 	queue_redraw()
 
 func _draw() -> void:

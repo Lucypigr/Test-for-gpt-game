@@ -18,6 +18,7 @@ func check(condition: bool, message: String) -> void:
 
 func _run() -> void:
 	var world = load("res://main.tscn").instantiate()
+	world.training_mode = true
 	root.add_child(world)
 	await frames(20)
 	var p = world.player

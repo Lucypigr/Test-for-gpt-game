@@ -93,6 +93,10 @@ func receive_damage(amount: int) -> bool:
 
 func reset() -> void:
 	hp = 100
+	elapsed = 0.0
+	struck = false
+	attack_dir = 1.0
+	dash_dir = 1.0
 	stage = 0
 	queued = false
 	dash_left = 0.0
