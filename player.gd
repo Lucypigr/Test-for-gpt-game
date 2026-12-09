@@ -1,6 +1,7 @@
 extends CharacterBody2D
 
 const Combat := preload("res://combat.gd")
+const VFX := preload("res://skill_vfx.gd")
 
 const SPEED := 155.0
 const ACCEL := 1400.0
@@ -44,6 +45,9 @@ var _facing := 1.0
 var _walk_time := 0.0
 
 func _ready() -> void:
+	# Decode once at scene creation, never on the first skill press.
+	VFX.texture_for("flame")
+	VFX.texture_for("nova")
 	collision_layer = 2
 	collision_mask = 1
 	var hitbox := CollisionShape2D.new()
@@ -122,6 +126,8 @@ var art_time := 0.0
 var death_art_time := 0.0
 
 func _process(delta: float) -> void:
+	if run_locked or defeated:
+		combat.skill_flash = maxf(0.0, combat.skill_flash - delta)
 	if combat.hitstop <= 0.0 or defeated:
 		art_time += delta
 	if defeated:
@@ -165,15 +171,7 @@ func _draw() -> void:
 		draw_arc(Vector2(9, 0), radius, swing - 0.65, swing + 0.20, 16, Color("#ffecd0"), 2.0, true)
 	draw_set_transform(Vector2.ZERO)
 	if combat.skill_flash > 0.0:
-		var alpha: float = combat.skill_flash / 0.26
-		if combat.skill == "nova":
-			draw_arc(Vector2.ZERO, 86, 0, TAU, 40, Color(0.72, 0.62, 1.0, alpha), 5.0, true)
-			draw_arc(Vector2.ZERO, 68, 0, TAU, 32, Color(0.92, 0.85, 1.0, alpha * 0.7), 2.0, true)
-		else:
-			draw_set_transform(Vector2.ZERO, 0.0, Vector2(combat.skill_dir, 1))
-			draw_colored_polygon(PackedVector2Array([Vector2(0, -12), Vector2(130, 0), Vector2(0, 12), Vector2(32, 0)]), Color(1.0, 0.48, 0.15, alpha))
-			draw_line(Vector2(0, 0), Vector2(125, 0), Color(1.0, 0.9, 0.58, alpha), 3.0)
-			draw_set_transform(Vector2.ZERO)
+		VFX.draw_effect(self, combat.skill_effect, combat.skill_flash, to_local(combat.skill_origin), combat.skill_dir)
 
 func receive_damage(amount: int) -> bool:
 	if defeated or run_locked:

@@ -7,6 +7,7 @@ const REACH := [43.0, 48.0, 57.0]
 const DASH_TIME := 0.16
 const DASH_COOLDOWN := 0.42
 const DASH_SPEED := 460.0
+const VFX := preload("res://skill_vfx.gd")
 
 var player: CharacterBody2D
 var max_hp := 100
@@ -29,6 +30,8 @@ var relics: Dictionary = {}
 var skill_cooldown := 0.0
 var skill_flash := 0.0
 var skill_dir := 1.0
+var skill_origin := Vector2.ZERO
+var skill_effect := ""
 
 func attack_duration(index: int) -> float:
 	return float(DURATIONS[index]) * (0.72 if weapon == "rapier" else (1.42 if weapon == "cleaver" else 1.0))
@@ -86,7 +89,9 @@ func tick(dt: float, attack: bool, dash: bool, axis: float, facing: float, cast:
 		queued = false
 		skill_dir = facing
 		skill_cooldown = skill_interval()
-		skill_flash = 0.26
+		skill_flash = VFX.DURATION
+		skill_origin = player.global_position
+		skill_effect = skill
 		_hit_targets(130.0 if skill == "flame" else 86.0, 42 if skill == "flame" else 32, facing, skill == "nova", 36.0, 130.0)
 		return false
 	if attack:
@@ -143,6 +148,7 @@ func receive_damage(amount: int) -> bool:
 func reset() -> void:
 	skill_cooldown = 0.0
 	skill_flash = 0.0
+	skill_effect = ""
 	hp = max_hp
 	elapsed = 0.0
 	struck = false
