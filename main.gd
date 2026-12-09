@@ -132,6 +132,10 @@ func _spawn_enemies() -> void:
 			enemy = HexEnemy.new()
 		else:
 			enemy = Dummy.new()
+			if not training_mode and room_depth == 2 and i == 0:
+				enemy.visual_type = "goblin"
+			elif not training_mode and room_depth >= 3 and i == 0:
+				enemy.visual_type = "mushroom"
 		var x: int = points[i]
 		enemy.position = Vector2(x, 270)
 		enemy.ai_enabled = not training_mode

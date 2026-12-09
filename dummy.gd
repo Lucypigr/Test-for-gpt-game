@@ -119,21 +119,45 @@ func _physics_process(dt: float) -> void:
 		move_and_slide()
 	queue_redraw()
 
-const SKELETON := [preload("res://assets/cemetery/skeleton-1.png"), preload("res://assets/cemetery/skeleton-2.png"), preload("res://assets/cemetery/skeleton-3.png"), preload("res://assets/cemetery/skeleton-4.png"), preload("res://assets/cemetery/skeleton-5.png"), preload("res://assets/cemetery/skeleton-6.png"), preload("res://assets/cemetery/skeleton-7.png"), preload("res://assets/cemetery/skeleton-8.png")]
-const DEATH := [preload("res://assets/cemetery/enemy-death-1.png"), preload("res://assets/cemetery/enemy-death-2.png"), preload("res://assets/cemetery/enemy-death-3.png"), preload("res://assets/cemetery/enemy-death-4.png"), preload("res://assets/cemetery/enemy-death-5.png")]
+const Art := preload("res://sprite_anim.gd")
+const ANIMATIONS := {
+	"skeleton": [preload("res://assets/luizmelo-fantasy/skeleton/idle.png"), preload("res://assets/luizmelo-fantasy/skeleton/walk.png"), preload("res://assets/luizmelo-fantasy/skeleton/attack.png"), preload("res://assets/luizmelo-fantasy/skeleton/take-hit.png"), preload("res://assets/luizmelo-fantasy/skeleton/death.png")],
+	"goblin": [preload("res://assets/luizmelo-fantasy/goblin/idle.png"), preload("res://assets/luizmelo-fantasy/goblin/run.png"), preload("res://assets/luizmelo-fantasy/goblin/attack.png"), preload("res://assets/luizmelo-fantasy/goblin/take-hit.png"), preload("res://assets/luizmelo-fantasy/goblin/death.png")],
+	"mushroom": [preload("res://assets/luizmelo-fantasy/mushroom/idle.png"), preload("res://assets/luizmelo-fantasy/mushroom/run.png"), preload("res://assets/luizmelo-fantasy/mushroom/attack.png"), preload("res://assets/luizmelo-fantasy/mushroom/take-hit.png"), preload("res://assets/luizmelo-fantasy/mushroom/death.png")],
+	"mage": [preload("res://assets/luizmelo-fantasy/mage/idle.png"), preload("res://assets/luizmelo-fantasy/mage/move.png"), preload("res://assets/luizmelo-fantasy/mage/attack.png"), preload("res://assets/luizmelo-fantasy/mage/take-hit.png"), preload("res://assets/luizmelo-fantasy/mage/death.png")],
+}
+var visual_type := "skeleton"
+
+func animation_sample() -> Array:
+	var sheets: Array = ANIMATIONS[visual_type]
+	if hp <= 0:
+		return [sheets[4], Art.progress(sheets[4], death_time / 0.42)]
+	if flash > 0.0:
+		return [sheets[3], Art.progress(sheets[3], 1.0 - flash / 0.16)]
+	if swing_left > 0.0:
+		return [sheets[2], Art.progress(sheets[2], 0.75 + 0.25 * (1.0 - swing_left / 0.16))]
+	if state == State.WINDUP:
+		if visual_type == "mage":
+			return [sheets[0], Art.loop(sheets[0], art_time, 12)]
+		return [sheets[2], Art.progress(sheets[2], (1.0 - state_left / WINDUP_TIME) * 0.75)]
+	if absf(velocity.x) > 10.0:
+		return [sheets[1], Art.loop(sheets[1], art_time, 10)]
+	return [sheets[0], Art.loop(sheets[0], art_time, 6)]
+
+func _draw_body(tint: Color = Color.WHITE) -> void:
+	var sample := animation_sample()
+	var scale := 0.70 if visual_type == "skeleton" else (0.66 if visual_type == "mage" else 0.90)
+	Art.draw_frame(self, sample[0], sample[1], facing, Vector2(75, 101), scale, tint)
+
 func _draw() -> void:
 	if hp <= 0:
-		var frame := int(death_time * 13.0)
-		if frame < DEATH.size():
-			draw_texture_rect(DEATH[frame], Rect2(-17.6, -28.6, 35.2, 41.6), false)
+		if death_time < 0.60:
+			_draw_body(Color(1, 1, 1, clampf((0.60 - death_time) / 0.18, 0, 1)))
 		return
-	var art: Texture2D = SKELETON[int(art_time * 8.0) % SKELETON.size()] if absf(velocity.x) > 10.0 else SKELETON[0]
 	var tint := Color(1.0, 0.7, 0.7) if flash > 0.0 else Color.WHITE
 	if state == State.WINDUP:
 		tint = Color(1.0, 0.54, 0.38) if int(art_time * 12.0) % 2 == 0 else Color(1.0, 0.86, 0.60)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2(-facing, 1.0))
-	draw_texture_rect(art, Rect2(-17.6, -28.6, 35.2, 41.6), false, tint)
-	draw_set_transform(Vector2.ZERO)
+	_draw_body(tint)
 	if state == State.WINDUP:
 		draw_line(Vector2(0, 12), Vector2(facing * REACH, 12), Color(1, 0.28, 0.18, 0.85), 3.0)
 		draw_circle(Vector2(0, -37), 3.0 + 2.0 * (1.0 - state_left / WINDUP_TIME), Color("#ffba65"))

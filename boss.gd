@@ -107,23 +107,41 @@ func _physics_process(dt: float) -> void:
 		velocity.x = facing * CHARGE_SPEED
 	super._physics_process(dt)
 
-func _draw() -> void:
+const BOSS_IDLE := preload("res://assets/luizmelo-fantasy/boss/idle.png")
+const BOSS_RUN := preload("res://assets/luizmelo-fantasy/boss/run.png")
+const BOSS_ATTACK1 := preload("res://assets/luizmelo-fantasy/boss/attack1.png")
+const BOSS_ATTACK2 := preload("res://assets/luizmelo-fantasy/boss/attack2.png")
+const BOSS_HURT := preload("res://assets/luizmelo-fantasy/boss/take-hit.png")
+const BOSS_DEATH := preload("res://assets/luizmelo-fantasy/boss/death.png")
+
+func animation_sample() -> Array:
 	if hp <= 0:
-		var frame := int(death_time * 13.0)
-		if frame < DEATH.size():
-			draw_texture_rect(DEATH[frame], Rect2(-35, -66, 70, 79), false, Color("#e4b1c6"))
-		return
-	var art: Texture2D = SKELETON[int(art_time * 7.0) % SKELETON.size()] if absf(velocity.x) > 10 else SKELETON[0]
-	var tint := Color("#ffc4a0") if elite else Color("#d6c3de")
+		return [BOSS_DEATH, Art.progress(BOSS_DEATH, death_time / 0.65)]
+	if charging_left > 0:
+		return [BOSS_RUN, Art.loop(BOSS_RUN, art_time, 16)]
+	var attack := BOSS_ATTACK1 if attack_kind == "slash" else BOSS_ATTACK2
+	if effect_left > 0:
+		return [attack, Art.progress(attack, 0.5 + 0.5 * (1.0 - effect_left / 0.24))]
+	if state == State.WINDUP:
+		return [attack, Art.progress(attack, (1.0 - state_left / windup_total) * 0.5)]
+	if flash > 0:
+		return [BOSS_HURT, Art.progress(BOSS_HURT, 1.0 - flash / 0.13)]
+	if absf(velocity.x) > 10:
+		return [BOSS_RUN, Art.loop(BOSS_RUN, art_time, 9)]
+	return [BOSS_IDLE, Art.loop(BOSS_IDLE, art_time, 7)]
+
+func _draw() -> void:
+	var sample := animation_sample()
+	var tint := Color("#ffc4a0") if elite else Color.WHITE
 	if phase == 2:
 		tint = Color("#fa817c")
 	if flash > 0:
 		tint = Color.WHITE
-	draw_set_transform(Vector2.ZERO, 0, Vector2(-facing, 1))
-	draw_texture_rect(art, Rect2(-34, -68, 68, 81), false, tint)
-	draw_set_transform(Vector2.ZERO)
-	draw_colored_polygon(PackedVector2Array([Vector2(-11,-56),Vector2(-13,-70),Vector2(-5,-64),Vector2(0,-76),Vector2(6,-64),Vector2(13,-70),Vector2(11,-56)]), Color("#c89b57"))
-	draw_circle(Vector2(0,-57), 3, Color("#fa796e") if phase == 2 else Color("#fff0b2"))
+	if hp <= 0:
+		if death_time < 0.9:
+			Art.draw_frame(self, sample[0], sample[1], facing, Vector2(125, 167), 0.78, Color(1, 1, 1, clampf((0.9 - death_time) / 0.25, 0, 1)))
+		return
+	Art.draw_frame(self, sample[0], sample[1], facing, Vector2(125, 167), 0.78, tint)
 	if state == State.WINDUP and charging_left <= 0:
 		var progress := 1.0 - clampf(state_left / windup_total, 0, 1)
 		var c := Color(1.0,0.32,0.22,0.25 + progress * 0.55)

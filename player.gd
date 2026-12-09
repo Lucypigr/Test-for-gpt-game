@@ -93,44 +93,53 @@ func _physics_process(delta: float) -> void:
 		velocity = Vector2.ZERO
 	queue_redraw()
 
-const IDLE := [preload("res://assets/cemetery/hero-idle-1.png"), preload("res://assets/cemetery/hero-idle-2.png"), preload("res://assets/cemetery/hero-idle-3.png"), preload("res://assets/cemetery/hero-idle-4.png")]
-const RUN := [preload("res://assets/cemetery/hero-run-1.png"), preload("res://assets/cemetery/hero-run-2.png"), preload("res://assets/cemetery/hero-run-3.png"), preload("res://assets/cemetery/hero-run-4.png"), preload("res://assets/cemetery/hero-run-5.png"), preload("res://assets/cemetery/hero-run-6.png")]
-const JUMP := [preload("res://assets/cemetery/hero-jump-1.png"), preload("res://assets/cemetery/hero-jump-2.png"), preload("res://assets/cemetery/hero-jump-3.png"), preload("res://assets/cemetery/hero-jump-4.png")]
-const ATTACK := [preload("res://assets/cemetery/hero-attack-1.png"), preload("res://assets/cemetery/hero-attack-2.png"), preload("res://assets/cemetery/hero-attack-3.png"), preload("res://assets/cemetery/hero-attack-4.png"), preload("res://assets/cemetery/hero-attack-5.png")]
-const HURT := preload("res://assets/cemetery/hero-hurt.png")
+const Art := preload("res://sprite_anim.gd")
+const IDLE := preload("res://assets/luizmelo-fantasy/hero/idle.png")
+const RUN := preload("res://assets/luizmelo-fantasy/hero/run.png")
+const JUMP := preload("res://assets/luizmelo-fantasy/hero/jump.png")
+const FALL := preload("res://assets/luizmelo-fantasy/hero/fall.png")
+const DASH := preload("res://assets/luizmelo-fantasy/hero/dash.png")
+const ATTACK := preload("res://assets/luizmelo-fantasy/hero/attack.png")
+const HURT := preload("res://assets/luizmelo-fantasy/hero/take-hit.png")
+const DEATH := preload("res://assets/luizmelo-fantasy/hero/death.png")
 var art_time := 0.0
+var death_art_time := 0.0
 
 func _process(delta: float) -> void:
-	if combat.hitstop <= 0.0:
+	if combat.hitstop <= 0.0 or defeated:
 		art_time += delta
+	if defeated:
+		death_art_time += delta
 	queue_redraw()
 
-func _art_texture() -> Texture2D:
+func animation_sample() -> Array:
 	if defeated:
-		return HURT
+		return [DEATH, Art.progress(DEATH, death_art_time / 0.75), Vector2(70, 83)]
 	if combat.hurt_left > 0.40:
-		return HURT
+		return [HURT, Art.progress(HURT, (0.55 - combat.hurt_left) / 0.15), Vector2(70, 83)]
 	if combat.stage > 0:
-		var duration: float = combat.attack_duration(combat.stage - 1)
-		return ATTACK[clampi(int(combat.elapsed / duration * ATTACK.size()), 0, ATTACK.size() - 1)]
+		var fraction: float = combat.elapsed / combat.attack_duration(combat.stage - 1)
+		# The fourth-to-fifth frame transition coincides with the real damage event.
+		var impact: float = float(Combat.WINDUP[combat.stage - 1]) / float(Combat.DURATIONS[combat.stage - 1])
+		var frame := clampi(int(fraction / impact * 4.0), 0, 3) if not combat.struck else (4 if fraction < impact + (1.0 - impact) * 0.5 else 5)
+		return [ATTACK, frame, Vector2(70, 83)]
 	if combat.dash_left > 0.0:
-		return RUN[2]
+		return [DASH, Art.progress(DASH, 1.0 - combat.dash_left / Combat.DASH_TIME), Vector2(66, 77)]
 	if not is_on_floor():
-		return JUMP[0 if velocity.y < -100 else (1 if velocity.y < 0 else 2)]
+		var tex := JUMP if velocity.y < 0 else FALL
+		return [tex, Art.loop(tex, art_time, 10), Vector2(70, 83)]
 	if absf(velocity.x) > 15.0:
-		return RUN[int(art_time * 13.0) % RUN.size()]
-	return IDLE[int(art_time * 5.0) % IDLE.size()]
+		return [RUN, Art.loop(RUN, art_time, 13), Vector2(83, 83)]
+	return [IDLE, Art.loop(IDLE, art_time, 8), Vector2(70, 83)]
 
 func _draw() -> void:
-	var art: Texture2D = _art_texture()
-	var facing: float = combat.attack_dir if combat.stage > 0 else _facing
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2(facing, 1))
-	var sprite_rect := Rect2(-34, -34.2, 80, 47.2)
+	var sample := animation_sample()
+	var facing: float = combat.dash_dir if combat.dash_left > 0 else (combat.attack_dir if combat.stage > 0 else _facing)
 	if combat.dash_left > 0.0:
 		for i in range(3, 0, -1):
-			draw_texture_rect(art, Rect2(sprite_rect.position - Vector2(i * 12, 0), sprite_rect.size), false, Color(0.78, 0.62, 1.0, 0.2 / i))
+			Art.draw_frame(self, sample[0], sample[1], facing, sample[2], 0.88, Color(0.78, 0.62, 1.0, 0.25 / i), Vector2(-i * 12, 0))
 	var tint := Color(1.0, 0.65, 0.62) if combat.hurt_left > 0.0 and int(combat.hurt_left * 24.0) % 2 == 0 else Color.WHITE
-	draw_texture_rect(art, sprite_rect, false, tint)
+	Art.draw_frame(self, sample[0], sample[1], facing, sample[2], 0.88, tint)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(combat.attack_dir, 1))
 	if combat.stage > 0:
 		var progress: float = combat.elapsed / combat.attack_duration(combat.stage - 1)
@@ -165,6 +174,8 @@ func reset_for_run(spawn: Vector2) -> void:
 	position = spawn
 	velocity = Vector2.ZERO
 	defeated = false
+	death_art_time = 0.0
+	art_time = 0.0
 	run_locked = false
 	combat.reset()
 	_coyote = 0.0
