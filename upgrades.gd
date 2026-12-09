@@ -8,7 +8,11 @@ const ITEMS := {
 	"nova": {"name": "幽冥爆發", "kind": "SKILL", "desc": "雙向範圍爆發|傷害 32／距離 86|冷卻 4 秒"},
 	"fang": {"name": "灰燼之牙", "kind": "RELIC", "desc": "近戰傷害 +20%|可重複疊加|本輪持續生效"},
 	"feather": {"name": "幽魂之羽", "kind": "RELIC", "desc": "衝刺冷卻減少 20%|可重複疊加|本輪持續生效"},
-	"heart": {"name": "空洞之心", "kind": "RELIC", "desc": "清除房間額外回血 10|可重複疊加|本輪持續生效"}
+	"heart": {"name": "空洞之心", "kind": "RELIC", "desc": "清除房間額外回血 10|可重複疊加|本輪持續生效"},
+	"edge": {"name": "灰燼之刃", "kind": "RELIC", "desc": "連擊第 3 擊傷害 +40%|可重複疊加|本輪持續生效"},
+	"spirit": {"name": "幽魂之心", "kind": "RELIC", "desc": "技能冷卻減少 20%|可重複疊加|本輪持續生效"},
+	"ward": {"name": "墓穴之心", "kind": "RELIC", "desc": "受到傷害減少 15%|可重複疊加|本輪持續生效"},
+	"echo": {"name": "灰燼之羽", "kind": "RELIC", "desc": "近戰命中時|技能冷卻減少 0.3 秒|可重複疊加"}
 }
 
 var rng := RandomNumberGenerator.new()
@@ -16,10 +20,27 @@ var rng := RandomNumberGenerator.new()
 func begin(seed_value: int) -> void:
 	rng.seed = seed_value ^ 0x41A5B0
 
-func offer(weapon: String, skill: String) -> Array[String]:
+func offer(weapon: String, skill: String, weapon_rank: int = 1, skill_rank: int = 1) -> Array[String]:
 	var weapons: Array[String] = ["blade", "rapier", "cleaver"]
-	weapons.erase(weapon)
+	# The basic blade always has a replacement available. Other equipped gear can be improved.
+	if weapon != "blade" and weapon_rank < 3:
+		weapons = [weapon]
+	else:
+		weapons.erase(weapon)
 	var skills: Array[String] = ["flame", "nova"]
-	skills.erase(skill)
-	var relics: Array[String] = ["fang", "feather", "heart"]
+	if skill != "" and skill_rank < 3:
+		skills = [skill]
+	else:
+		skills.erase(skill)
+	var relics: Array[String] = ["fang", "feather", "heart", "edge", "ward"]
+	if skill != "":
+		relics.append_array(["spirit", "echo"])
 	return [weapons[rng.randi_range(0, weapons.size() - 1)], skills[rng.randi_range(0, skills.size() - 1)], relics[rng.randi_range(0, relics.size() - 1)]]
+
+static func reward_description(item: String, combat) -> String:
+	var entry: Dictionary = ITEMS[item]
+	if entry.kind == "WEAPON" and item == combat.weapon:
+		return "武器強化 %d → %d|基礎傷害 +20%%|本輪持續生效" % [combat.weapon_rank, combat.weapon_rank + 1]
+	if entry.kind == "SKILL" and item == combat.skill:
+		return "技能強化 %d → %d|基礎傷害 +25%%|本輪持續生效" % [combat.skill_rank, combat.skill_rank + 1]
+	return entry.desc

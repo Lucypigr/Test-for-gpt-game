@@ -247,7 +247,7 @@ func _complete_room() -> void:
 	else:
 		route_options = route_generator.next_options(room_depth)
 		if upgrades_enabled:
-			reward_options = reward_generator.offer(player.combat.weapon, player.combat.skill)
+			reward_options = reward_generator.offer(player.combat.weapon, player.combat.skill, player.combat.weapon_rank, player.combat.skill_rank)
 			run_state = "reward"
 		else:
 			run_state = "route"
@@ -258,9 +258,9 @@ func select_reward(index: int) -> bool:
 	var item: String = reward_options[index]
 	match Upgrades.ITEMS[item]["kind"]:
 		"WEAPON":
-			player.combat.weapon = item
+			player.combat.equip_weapon(item)
 		"SKILL":
-			player.combat.skill = item
+			player.combat.equip_skill(item)
 		"RELIC":
 			player.combat.relics[item] = int(player.combat.relics.get(item, 0)) + 1
 	reward_options.clear()

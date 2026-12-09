@@ -3,6 +3,7 @@ extends Control
 const Upgrades := preload("res://upgrades.gd")
 const ChineseFont := preload("res://ui_font_zh.gd")
 const MetaFont := preload("res://meta_font.gd")
+const BuildFont := preload("res://build_font.gd")
 const Meta := preload("res://meta_progress.gd")
 var zh_font: FontFile
 
@@ -20,7 +21,7 @@ var display_signature: Array = []
 
 func _ready() -> void:
 	zh_font = ChineseFont.create_font()
-	zh_font.fallbacks = [MetaFont.create_font()]
+	zh_font.fallbacks = [MetaFont.create_font(), BuildFont.create_font()]
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	resized.connect(queue_redraw)
 	fps_label = Label.new()
@@ -48,7 +49,7 @@ func _process(dt: float) -> void:
 		boss_hp = world.boss.hp
 		boss_phase = world.boss.phase
 	# Redraw only when visible values change; the cooldown is displayed in tenths.
-	var signature: Array = [combat.hp, combat.max_hp, combat.weapon, combat.skill, ceili(combat.skill_cooldown * 10.0), combat.relics.hash(), world.alive_count, world.run_state, world.room_depth, world.embers, boss_hp, boss_phase, world.meta_open]
+	var signature: Array = [combat.hp, combat.max_hp, combat.weapon, combat.skill, combat.weapon_rank, combat.skill_rank, ceili(combat.skill_cooldown * 10.0), combat.relics.hash(), world.alive_count, world.run_state, world.room_depth, world.embers, boss_hp, boss_phase, world.meta_open]
 	if signature != display_signature:
 		display_signature = signature
 		queue_redraw()
@@ -213,6 +214,10 @@ func _draw() -> void:
 		draw_rect(Rect2(15, 55, 100.0 * player.combat.hp / player.combat.max_hp, 5), Color("#c96962"))
 		var weapon_name: String = Upgrades.ITEMS[player.combat.weapon]["name"]
 		var skill_name: String = "尚無技能" if player.combat.skill == "" else Upgrades.ITEMS[player.combat.skill]["name"]
+		if player.combat.weapon_rank > 1:
+			weapon_name += " +%d" % (player.combat.weapon_rank - 1)
+		if player.combat.skill_rank > 1:
+			skill_name += " +%d" % (player.combat.skill_rank - 1)
 		draw_string(font, Vector2(15, 73), "%s  |  %s" % [weapon_name, skill_name], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#e6c6ac"))
 		var relic_text := ""
 		for item in player.combat.relics:
@@ -261,7 +266,7 @@ func _draw() -> void:
 				var symbol := rect.position + Vector2(rect.size.x * 0.5, 43)
 				draw_colored_polygon(PackedVector2Array([symbol + Vector2(0, -11), symbol + Vector2(9, 0), symbol + Vector2(0, 11), symbol + Vector2(-9, 0)]), accent)
 				draw_string(font, rect.position + Vector2(0, 72), item.name, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 15, Color("#fff0dc"))
-				var lines: PackedStringArray = String(item.desc).split("|")
+				var lines: PackedStringArray = Upgrades.reward_description(world.reward_options[i], player.combat).split("|")
 				for line in range(lines.size()):
 					draw_string(font, rect.position + Vector2(0, 91 + line * 14), lines[line], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 10, Color("#e6c6ac"))
 				draw_string(font, rect.position + Vector2(0, 143), "點選／按 %d" % (i + 1), HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 10, accent)

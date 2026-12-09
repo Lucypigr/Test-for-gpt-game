@@ -26,6 +26,8 @@ var hurt_left := 0.0
 var attack_dir := 1.0
 var weapon := "blade"
 var skill := ""
+var weapon_rank := 1
+var skill_rank := 1
 var relics: Dictionary = {}
 var skill_cooldown := 0.0
 var skill_flash := 0.0
@@ -41,7 +43,8 @@ func attack_reach(index: int) -> float:
 
 func attack_damage(index: int) -> int:
 	var multiplier := 0.78 if weapon == "rapier" else (1.65 if weapon == "cleaver" else 1.0)
-	return maxi(1, roundi(float(DAMAGE[index]) * multiplier * (1.0 + 0.2 * int(relics.get("fang", 0))) * (1.0 + 0.10 * permanent_damage_level)))
+	var finish := 1.0 + 0.4 * int(relics.get("edge", 0)) if index == 2 else 1.0
+	return maxi(1, roundi(float(DAMAGE[index]) * multiplier * (1.0 + 0.2 * int(relics.get("fang", 0))) * (1.0 + 0.10 * permanent_damage_level) * (1.0 + 0.20 * (weapon_rank - 1)) * finish))
 
 func dash_interval() -> float:
 	return DASH_COOLDOWN * pow(0.8, int(relics.get("feather", 0)))
@@ -50,12 +53,32 @@ func clear_heal_bonus() -> int:
 	return 10 * int(relics.get("heart", 0))
 
 func skill_interval() -> float:
-	return 5.0 if skill == "flame" else 4.0
+	return (5.0 if skill == "flame" else 4.0) * pow(0.8, int(relics.get("spirit", 0)))
+
+func skill_damage() -> int:
+	return roundi((42.0 if skill == "flame" else 32.0) * (1.0 + 0.25 * (skill_rank - 1)))
+
+func equip_weapon(item: String) -> void:
+	if weapon == item:
+		weapon_rank = mini(3, weapon_rank + 1)
+	else:
+		weapon = item
+		weapon_rank = 1
+
+func equip_skill(item: String) -> void:
+	if skill == item:
+		skill_rank = mini(3, skill_rank + 1)
+	else:
+		skill = item
+		skill_rank = 1
+		skill_cooldown = 0.0
 
 func reset_build() -> void:
 	weapon = "blade"
 	skill = ""
 	relics.clear()
+	weapon_rank = 1
+	skill_rank = 1
 
 
 func _init(owner: CharacterBody2D) -> void:
@@ -92,7 +115,7 @@ func tick(dt: float, attack: bool, dash: bool, axis: float, facing: float, cast:
 		skill_flash = VFX.DURATION
 		skill_origin = player.global_position
 		skill_effect = skill
-		_hit_targets(130.0 if skill == "flame" else 86.0, 42 if skill == "flame" else 32, facing, skill == "nova", 36.0, 130.0)
+		_hit_targets(130.0 if skill == "flame" else 86.0, skill_damage(), facing, skill == "nova", 36.0, 130.0)
 		return false
 	if attack:
 		if stage == 0:
@@ -122,6 +145,7 @@ func _begin(next: int, facing: float) -> void:
 func _strike() -> void:
 	if _hit_targets(attack_reach(stage - 1), attack_damage(stage - 1), attack_dir, false, 25.0, 85.0 + stage * 22.0):
 		hitstop = 0.045 if stage < 3 else 0.07
+		skill_cooldown = maxf(0.0, skill_cooldown - 0.3 * int(relics.get("echo", 0)))
 
 func _hit_targets(reach: float, damage: int, direction: float, radial: bool, height: float, force: float) -> bool:
 	var hit := false
@@ -141,7 +165,8 @@ func _hit_targets(reach: float, damage: int, direction: float, radial: bool, hei
 func receive_damage(amount: int) -> bool:
 	if amount <= 0 or dash_left > 0.0 or hurt_left > 0.0 or hp <= 0:
 		return false
-	hp = maxi(0, hp - amount)
+	var reduced := maxi(1, roundi(amount * pow(0.85, int(relics.get("ward", 0)))))
+	hp = maxi(0, hp - reduced)
 	hurt_left = 0.55
 	return true
 
