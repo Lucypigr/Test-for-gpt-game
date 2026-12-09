@@ -1,5 +1,6 @@
 extends Node2D
 
+const Dummy := preload("res://dummy.gd")
 const Player := preload("res://player.gd")
 const TouchHUD := preload("res://touch_hud.gd")
 const THINGS := [
@@ -44,6 +45,10 @@ func _ready() -> void:
 	camera.position_smoothing_speed = 8.0
 	player.add_child(camera)
 	camera.make_current()
+	for x in [190, 590, 880]:
+		var dummy := Dummy.new()
+		dummy.position = Vector2(x, 270)
+		add_child(dummy)
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	hud = TouchHUD.new()
