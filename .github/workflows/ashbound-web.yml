@@ -1,0 +1,117 @@
+name: Ashbound Web Preview
+on:
+  workflow_dispatch:
+    inputs:
+      game_ref:
+        description: Tested game commit or branch
+        required: true
+        default: f9008aa4b671d62f841dbf7457c39800d603232a
+        type: string
+  workflow_run:
+    workflows: ["GameDev Bridge Godot checks"]
+    types: [completed]
+    branches: ["bridge/**"]
+  push:
+    branches: [main]
+    paths: [".github/workflows/ashbound-web.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ashbound-web-preview
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GODOT_VERSION: 4.4.1
+      GAME_REF: ${{ github.event.workflow_run.head_sha || inputs.game_ref || 'f9008aa4b671d62f841dbf7457c39800d603232a' }}
+    steps:
+      - name: Checkout tested game
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.GAME_REF }}
+          persist-credentials: false
+      - name: Install Godot
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip" -o "$RUNNER_TEMP/godot.zip"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP"
+          echo "GODOT_BIN=$RUNNER_TEMP/Godot_v${GODOT_VERSION}-stable_linux.x86_64" >> "$GITHUB_ENV"
+      - name: Cache Web export template
+        id: templates
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/godot/export_templates/4.4.1.stable
+          key: godot-4.4.1-web-nothreads-v1
+      - name: Install Web export template
+        if: steps.templates.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          TEMPLATE_DIR="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$TEMPLATE_DIR"
+          curl -fL --retry 3 "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz" -o "$RUNNER_TEMP/templates.tpz"
+          unzip -j "$RUNNER_TEMP/templates.tpz" 'templates/web_nothreads_release.zip' 'templates/version.txt' -d "$TEMPLATE_DIR"
+      - name: Export single-threaded Web build
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f project.godot
+          cat > export_presets.cfg <<'PRESET'
+          [preset.0]
+          name="Web"
+          platform="Web"
+          runnable=true
+          export_filter="all_resources"
+          exclude_filter="tests/*,gdb-visual.json"
+          export_path=""
+          script_export_mode=2
+
+          [preset.0.options]
+          custom_template/debug=""
+          custom_template/release=""
+          variant/extensions_support=false
+          variant/thread_support=false
+          vram_texture_compression/for_desktop=true
+          vram_texture_compression/for_mobile=true
+          html/export_icon=false
+          html/custom_html_shell=""
+          html/head_include="<meta name=\"viewport\" content=\"width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no\">"
+          html/canvas_resize_policy=2
+          html/focus_canvas_on_start=true
+          html/experimental_virtual_keyboard=false
+          progressive_web_app/enabled=false
+          progressive_web_app/ensure_cross_origin_isolation_headers=false
+          PRESET
+          mkdir -p "$RUNNER_TEMP/ashbound-web"
+          "$GODOT_BIN" --headless --editor --path . --import
+          "$GODOT_BIN" --headless --path . --export-release Web "$RUNNER_TEMP/ashbound-web/index.html"
+          test -s "$RUNNER_TEMP/ashbound-web/index.html"
+          test -s "$RUNNER_TEMP/ashbound-web/index.wasm"
+          test -s "$RUNNER_TEMP/ashbound-web/index.pck"
+          touch "$RUNNER_TEMP/ashbound-web/.nojekyll"
+          git rev-parse HEAD > "$RUNNER_TEMP/ashbound-web/version.txt"
+      - name: Upload playable Web artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/ashbound-web
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy Web preview
+        id: deployment
+        uses: actions/deploy-pages@v4
