@@ -1,0 +1,152 @@
+# Install as .github/workflows/gdb-godot.yml on the repository default branch
+# before creating a Bridge branch. Godot 4 GDScript projects only; adds rendered visual smoke checks.
+name: GameDev Bridge Godot checks
+on:
+  workflow_dispatch:
+    inputs:
+      godot_version:
+        description: "Godot release matching your project"
+        required: true
+        default: "4.4.1-stable"
+        type: string
+permissions:
+  contents: read
+jobs:
+  godot-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Checkout selected development branch
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install official Godot editor
+        shell: bash
+        env:
+          GODOT_VERSION: ${{ inputs.godot_version }}
+        run: |
+          set -euo pipefail
+          [[ "$GODOT_VERSION" =~ ^4\.[0-9]+(\.[0-9]+)?-stable$ ]]
+          fname="Godot_v${GODOT_VERSION}_linux.x86_64"
+          curl --fail --location --retry 3 -o "$RUNNER_TEMP/godot.zip" "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}/${fname}.zip"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP"
+          chmod +x "$RUNNER_TEMP/$fname"
+          echo "GODOT_BIN=$RUNNER_TEMP/$fname" >> "$GITHUB_ENV"
+      - name: Import and smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Edit this path if your project.godot is not in the repository root.
+          PROJECT_DIR="."
+          test -f "$PROJECT_DIR/project.godot" || { echo "::error::project.godot not found at configured PROJECT_DIR"; exit 1; }
+          set +e
+          timeout 180 "$GODOT_BIN" --headless --editor --path "$PROJECT_DIR" --import > "$RUNNER_TEMP/import.log" 2>&1
+          import_rc=$?
+          timeout 90 "$GODOT_BIN" --headless --path "$PROJECT_DIR" --quit-after 120 > "$RUNNER_TEMP/smoke.log" 2>&1
+          smoke_rc=$?
+          set -e
+          # Do not interpret untrusted project output as Actions workflow commands.
+          stop_token="$(cat /proc/sys/kernel/random/uuid)"
+          echo "::stop-commands::$stop_token"
+          cat "$RUNNER_TEMP/import.log" "$RUNNER_TEMP/smoke.log"
+          echo "::$stop_token::"
+          export IMPORT_RC="$import_rc" SMOKE_RC="$smoke_rc"
+          python3 - <<'PY'
+          import os, pathlib, re, sys
+          bad = []
+          for name in ("import", "smoke"):
+              path = pathlib.Path(os.environ["RUNNER_TEMP"]) / (name + ".log")
+              for line in path.read_text(errors="replace").splitlines():
+                  if re.search(r"SCRIPT ERROR:|Parse Error:|(^|\s)ERROR:", line):
+                      bad.append(f"{name}: {line}")
+          for label in ("IMPORT_RC", "SMOKE_RC"):
+              if os.environ[label] != "0":
+                  bad.append(f"{label}={os.environ[label]}")
+          def safe(s):
+              return s.replace("%","%25").replace("\r","%0D").replace("\n","%0A")
+          for line in bad[:25]:
+              print("::error::" + safe(line[:500]))
+          if bad:
+              sys.exit(1)
+          print("Godot import / startup smoke checks passed; gameplay is NOT verified.")
+          PY
+      # For real gameplay assertions, add your own GUT/GdUnit test command here.
+      # Never insert arbitrary commands received from AI into the workflow.
+      - name: Install virtual display and input tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb xauth xdotool imagemagick libgl1-mesa-dri
+      - name: Run rendered game and capture screenshots
+        shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/gdb-visual"
+          cat > "$RUNNER_TEMP/gdb-visual-runner.py" <<'PY'
+          import json, os, pathlib, re, subprocess, time
+          out = pathlib.Path(os.environ['RUNNER_TEMP']) / 'gdb-visual'
+          def cmd(*args):
+              return subprocess.check_output(args, stderr=subprocess.STDOUT, timeout=15).decode(errors='replace').strip()
+          def capture(n):
+              cmd('import', '-window', 'root', str(out / f'{n:02d}.png'))
+          cfg = pathlib.Path('gdb-visual.json')
+          actions = json.loads(cfg.read_text()) if cfg.exists() else [{'op':'wait','ms':1000},{'op':'screenshot'}]
+          if not isinstance(actions, list) or len(actions)>20:
+              raise ValueError('Visual scenario must be a list of at most 20 actions')
+          def integer(v, low, high):
+              if type(v) != int or not low <= v <= high: raise ValueError('Number out of range')
+              return str(v)
+          with (out/'game.log').open('w') as log:
+              p = subprocess.Popen([os.environ['GODOT_BIN'],'--path','.','--rendering-method','gl_compatibility','--resolution','960x540','--position','120,80','--windowed'], stdout=log, stderr=subprocess.STDOUT)
+              try:
+                  window = None
+                  for _ in range(35):
+                      if p.poll() is not None: raise RuntimeError('Game quit before window opened')
+                      try:
+                          win = cmd('xdotool','search','--onlyvisible','--pid',str(p.pid)).splitlines()
+                          if win: window = win[-1]; break
+                      except subprocess.CalledProcessError: pass
+                      time.sleep(1)
+                  if not window: raise RuntimeError('No rendered game window found')
+                  cmd('xdotool','windowfocus','--sync',window)
+                  time.sleep(2); capture(0)
+                  for i, action in enumerate(actions, 1):
+                      if p.poll() is not None: raise RuntimeError('Game exited during visual scenario')
+                      op=action.get('op')
+                      if op=='wait': time.sleep(int(integer(action.get('ms',500),0,3000))/1000)
+                      elif op=='key':
+                          key=action.get('key','')
+                          if not isinstance(key,str) or not re.fullmatch(r'[A-Za-z0-9_]{1,24}', key): raise ValueError('Invalid key')
+                          ms=int(integer(action.get('ms',100),20,3000))
+                          cmd('xdotool','keydown',key)
+                          try: time.sleep(ms/1000)
+                          finally: cmd('xdotool','keyup',key)
+                      elif op in ('move','click'):
+                          x=integer(action.get('x'),0,959); y=integer(action.get('y'),0,539)
+                          cmd('xdotool','mousemove','--window',window,x,y)
+                          if op=='click': cmd('xdotool','click',integer(action.get('button',1),1,3))
+                      elif op=='screenshot': capture(i)
+                      else: raise ValueError('Unknown visual action')
+                  time.sleep(0.5); capture(len(actions)+1)
+                  if p.poll() is not None: raise RuntimeError('Game exited after visual scenario')
+              finally:
+                  if p.poll() is None:
+                      p.terminate()
+                      try: p.wait(5)
+                      except subprocess.TimeoutExpired: p.kill(); p.wait()
+          # No workflow command execution from game logs.
+          print('Rendered game window and simulated input scenario completed. Screenshots need human or AI review; visual quality NOT asserted.')
+          PY
+          timeout 160 xvfb-run -a -s '-screen 0 1280x720x24' python3 "$RUNNER_TEMP/gdb-visual-runner.py"
+      - name: Upload rendered screenshots and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: godot-game-screenshots
+          path: |
+            ${{ runner.temp }}/gdb-visual/
+            ${{ runner.temp }}/import.log
+            ${{ runner.temp }}/smoke.log
+          if-no-files-found: ignore
+          retention-days: 7
