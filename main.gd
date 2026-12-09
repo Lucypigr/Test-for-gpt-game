@@ -7,6 +7,7 @@ const Player := preload("res://player.gd")
 const TouchHUD := preload("res://touch_hud.gd")
 const Route := preload("res://room_route.gd")
 const Upgrades := preload("res://upgrades.gd")
+const Meta := preload("res://meta_progress.gd")
 const THINGS := [
 	Rect2(0, 300, 1600, 60),
 	Rect2(0, 0, 16, 300),
@@ -44,17 +45,26 @@ var boss: CharacterBody2D
 var run_state := "active"
 var alive_count := 0
 var attempt := 1
+# Headless test fixtures remain isolated; tests can explicitly opt in with a private path.
+var meta_enabled := DisplayServer.get_name() != "headless"
+var meta_path := "user://ashbound_progress"
+var meta: Meta
+var meta_open := false
 const ENEMY_POINTS := [190, 590, 880]
 const SPAWN := Vector2(96, 270)
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	meta = Meta.new(meta_path, meta_enabled)
+	meta.load_profile()
 	_begin_route()
 	_build_terrain()
 	player = Player.new()
 	player.name = "Player"
 	player.position = SPAWN
 	add_child(player)
+	if meta_enabled:
+		meta.apply_to(player.combat)
 	camera = Camera2D.new()
 	camera.name = "Camera"
 	camera.limit_left = 0
@@ -159,7 +169,7 @@ func _enter_room(room: Dictionary, carry_hp: int) -> void:
 	route_options.clear()
 	_build_terrain()
 	player.reset_for_run(SPAWN)
-	player.combat.hp = clampi(carry_hp, 1, 100)
+	player.combat.hp = clampi(carry_hp, 1, player.combat.max_hp)
 	_spawn_enemies()
 	camera.limit_right = room_width
 	camera.reset_smoothing()
@@ -182,8 +192,27 @@ func restart_run() -> void:
 		return
 	attempt += 1
 	player.combat.reset_build()
+	meta_open = false
+	if meta_enabled:
+		if meta.save_failed and not meta.write_blocked:
+			meta.save_profile()
+		meta.apply_to(player.combat)
 	_begin_route()
-	_enter_room(current_room, 100)
+	_enter_room(current_room, player.combat.max_hp)
+
+func toggle_meta() -> void:
+	if not meta_enabled or run_state not in ["defeat", "cleared"]:
+		return
+	meta_open = not meta_open
+	hud.reset_controls()
+	hud.queue_redraw()
+
+func select_meta(index: int) -> bool:
+	if not meta_open or run_state not in ["defeat", "cleared"] or index < 0 or index >= Meta.OPTIONS.size():
+		return false
+	var changed := meta.activate(Meta.OPTIONS[index])
+	hud.queue_redraw()
+	return changed
 
 func _lock_player() -> void:
 	player.run_locked = true
@@ -197,7 +226,9 @@ func _complete_room() -> void:
 		run_state = "cleared"
 		return
 	embers += int(current_room["embers"])
-	player.combat.hp = mini(100, player.combat.hp + int(current_room["heal"]) + player.combat.clear_heal_bonus())
+	if meta_enabled:
+		meta.award(int(current_room["embers"]))
+	player.combat.hp = mini(player.combat.max_hp, player.combat.hp + int(current_room["heal"]) + player.combat.clear_heal_bonus())
 	if room_depth >= Route.ROOM_COUNT:
 		run_state = "cleared"
 	else:

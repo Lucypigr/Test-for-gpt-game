@@ -2,6 +2,8 @@ extends Control
 
 const Upgrades := preload("res://upgrades.gd")
 const ChineseFont := preload("res://ui_font_zh.gd")
+const MetaFont := preload("res://meta_font.gd")
+const Meta := preload("res://meta_progress.gd")
 var zh_font: FontFile
 
 var player: CharacterBody2D
@@ -13,6 +15,7 @@ const RADIUS := 24.0
 
 func _ready() -> void:
 	zh_font = ChineseFont.create_font()
+	zh_font.fallbacks = [MetaFont.create_font()]
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	resized.connect(queue_redraw)
 
@@ -38,6 +41,15 @@ func centers() -> Array[Vector2]:
 
 func retry_rect() -> Rect2:
 	return Rect2(size * 0.5 + Vector2(-82, 30), Vector2(164, 40))
+
+func meta_button() -> Rect2:
+	return Rect2(size * 0.5 + Vector2(-82, 79), Vector2(164, 34))
+
+func meta_card(index: int) -> Rect2:
+	return Rect2(size * 0.5 + Vector2(-276 + (index % 3) * 186, -80 + int(index / 3.0) * 102), Vector2(174, 92))
+
+func meta_back() -> Rect2:
+	return Rect2(size * 0.5 + Vector2(-82, 132), Vector2(164, 32))
 
 func reset_controls() -> void:
 	fingers.clear()
@@ -65,7 +77,16 @@ func _input(event: InputEvent) -> void:
 			pressed = event.pressed and event.button_index == MOUSE_BUTTON_LEFT
 			point = event.position
 		if pressed:
-			if world.run_state == "reward":
+			if world.meta_open:
+				if key == KEY_ESCAPE or key == KEY_M or meta_back().has_point(point):
+					world.toggle_meta()
+				else:
+					for i in range(6):
+						if key == [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6][i] or meta_card(i).has_point(point):
+							world.select_meta(i)
+							break
+				get_viewport().set_input_as_handled()
+			elif world.run_state == "reward":
 				for i in range(3):
 					if key == [KEY_1, KEY_2, KEY_3][i] or reward_rect(i).has_point(point):
 						world.select_reward(i)
@@ -77,6 +98,9 @@ func _input(event: InputEvent) -> void:
 						world.select_route(i)
 						get_viewport().set_input_as_handled()
 						break
+			elif world.meta_enabled and (key == KEY_M or meta_button().has_point(point)):
+				world.toggle_meta()
+				get_viewport().set_input_as_handled()
 			elif key == KEY_R or retry_rect().has_point(point):
 				world.restart_run()
 				get_viewport().set_input_as_handled()
@@ -154,7 +178,7 @@ func _draw() -> void:
 	if is_instance_valid(player):
 		active = [player.touch_left, player.touch_right, player.touch_jump, player.touch_attack, player.touch_dash, player.touch_skill]
 		draw_rect(Rect2(15, 55, 100, 5), Color("#332631"))
-		draw_rect(Rect2(15, 55, player.combat.hp, 5), Color("#c96962"))
+		draw_rect(Rect2(15, 55, 100.0 * player.combat.hp / player.combat.max_hp, 5), Color("#c96962"))
 		var weapon_name: String = Upgrades.ITEMS[player.combat.weapon]["name"]
 		var skill_name: String = "尚無技能" if player.combat.skill == "" else Upgrades.ITEMS[player.combat.skill]["name"]
 		draw_string(font, Vector2(15, 73), "%s  |  %s" % [weapon_name, skill_name], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#e6c6ac"))
@@ -189,6 +213,9 @@ func _draw() -> void:
 	if is_instance_valid(world) and world.run_state != "active":
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.04, 0.025, 0.07, 0.91))
 		var center := size * 0.5
+		if world.meta_open:
+			_draw_meta(font)
+			return
 		if world.run_state == "reward":
 			draw_string(font, center + Vector2(-280, -110), "選擇強化", HORIZONTAL_ALIGNMENT_CENTER, 560, 25, Color("#ffd293"))
 			draw_string(font, center + Vector2(-280, -83), "選擇一項獎勵，再前往下一個房間", HORIZONTAL_ALIGNMENT_CENTER, 560, 12, Color("#e6c6ac"))
@@ -209,7 +236,7 @@ func _draw() -> void:
 			return
 		if world.run_state == "route":
 			draw_string(font, center + Vector2(-240, -104), "選擇前進路線", HORIZONTAL_ALIGNMENT_CENTER, 480, 25, Color("#ffd293"))
-			draw_string(font, center + Vector2(-240, -79), "第 %d 房清除  |  生命 %d / 100  |  餘燼 %d" % [world.room_depth, player.combat.hp, world.embers], HORIZONTAL_ALIGNMENT_CENTER, 480, 12, Color("#e6c6ac"))
+			draw_string(font, center + Vector2(-240, -79), "第 %d 房清除  |  生命 %d / %d  |  餘燼 %d" % [world.room_depth, player.combat.hp, player.combat.max_hp, world.embers], HORIZONTAL_ALIGNMENT_CENTER, 480, 12, Color("#e6c6ac"))
 			for i in range(world.route_options.size()):
 				var option: Dictionary = world.route_options[i]
 				var rect := route_rect(i)
@@ -231,3 +258,38 @@ func _draw() -> void:
 		draw_rect(retry_rect(), Color("#513245"))
 		draw_rect(retry_rect(), Color("#d7a77e"), false, 1.5)
 		draw_string(font, retry_rect().position + Vector2(0, 25), "再戰／R", HORIZONTAL_ALIGNMENT_CENTER, retry_rect().size.x, 15, Color("#fff0dc"))
+
+		if world.meta_enabled:
+			draw_rect(meta_button(), Color("#322739"))
+			draw_rect(meta_button(), Color("#b99379"), false, 1.5)
+			draw_string(font, meta_button().position + Vector2(0, 21), "永久強化／M", HORIZONTAL_ALIGNMENT_CENTER, meta_button().size.x, 13, Color("#ffd293"))
+			draw_string(font, center + Vector2(-160, 123), ("存檔失敗，請勿關閉遊戲" if world.meta.save_failed else "持有餘燼 %d" % world.meta.bank), HORIZONTAL_ALIGNMENT_CENTER, 320, 12, Color("#e6c6ac"))
+
+func _draw_meta(font: Font) -> void:
+	var center := size * 0.5
+	var meta = world.meta
+	draw_string(font, center + Vector2(-280, -143), "永久強化", HORIZONTAL_ALIGNMENT_CENTER, 560, 24, Color("#ffd293"))
+	draw_string(font, center + Vector2(-280, -112), "持有餘燼 %d  |  清除房間自動保存" % meta.bank, HORIZONTAL_ALIGNMENT_CENTER, 560, 13, Color("#e6c6ac"))
+	draw_string(font, center + Vector2(-280, -93), "下輪生效  |  已解鎖武器與技能可免費切換", HORIZONTAL_ALIGNMENT_CENTER, 560, 11, Color("#b2a2b6"))
+	for i in range(6):
+		var item: String = Meta.OPTIONS[i]
+		var rect := meta_card(i)
+		var price: int = meta.cost(item)
+		var equipped: bool = item == meta.weapon or item == meta.skill
+		var can_buy: bool = price >= 0 and meta.bank >= price and not meta.write_blocked
+		var title: String = "生命強化" if i == 0 else ("傷害強化" if i == 1 else Upgrades.ITEMS[item]["name"])
+		var detail: String = "生命 +10／級" if i == 0 else ("近戰傷害 +10%／級" if i == 1 else ("起始武器" if i < 4 else "起始技能"))
+		var level: String = "%d/3" % (meta.vitality if i == 0 else meta.power) if i < 2 else ("已選擇" if equipped else ("已解鎖" if price == 0 else "未解鎖"))
+		var action: String = "已滿級" if price < 0 else ("回復預設" if equipped else ("點選裝備" if price == 0 else "餘燼 %d" % price))
+		var accent := Color("#d9bf91") if can_buy or equipped else Color("#6e6274")
+		draw_rect(rect, Color("#3a2c39") if equipped else Color("#282230"))
+		draw_rect(rect, accent, false, 1.5)
+		draw_string(font, rect.position + Vector2(8, 18), "%d  |  %s" % [i + 1, level], HORIZONTAL_ALIGNMENT_LEFT, 158, 10, accent)
+		draw_string(font, rect.position + Vector2(0, 40), title, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 15, Color("#fff0dc"))
+		draw_string(font, rect.position + Vector2(0, 59), detail, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 10, Color("#e6c6ac"))
+		draw_string(font, rect.position + Vector2(0, 80), action, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 12, accent)
+	draw_rect(meta_back(), Color("#513245"))
+	draw_rect(meta_back(), Color("#d7a77e"), false, 1.5)
+	draw_string(font, meta_back().position + Vector2(0, 21), "返回／M", HORIZONTAL_ALIGNMENT_CENTER, meta_back().size.x, 13, Color("#fff0dc"))
+	if meta.save_failed:
+		draw_string(font, center + Vector2(-280, 121), "存檔失敗，請勿關閉遊戲", HORIZONTAL_ALIGNMENT_CENTER, 560, 11, Color("#f07b76"))

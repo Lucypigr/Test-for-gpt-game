@@ -9,6 +9,8 @@ const DASH_COOLDOWN := 0.42
 const DASH_SPEED := 460.0
 
 var player: CharacterBody2D
+var max_hp := 100
+var permanent_damage_level := 0
 var hp := 100
 var stage := 0
 var elapsed := 0.0
@@ -36,7 +38,7 @@ func attack_reach(index: int) -> float:
 
 func attack_damage(index: int) -> int:
 	var multiplier := 0.78 if weapon == "rapier" else (1.65 if weapon == "cleaver" else 1.0)
-	return maxi(1, roundi(float(DAMAGE[index]) * multiplier * (1.0 + 0.2 * int(relics.get("fang", 0)))))
+	return maxi(1, roundi(float(DAMAGE[index]) * multiplier * (1.0 + 0.2 * int(relics.get("fang", 0))) * (1.0 + 0.10 * permanent_damage_level)))
 
 func dash_interval() -> float:
 	return DASH_COOLDOWN * pow(0.8, int(relics.get("feather", 0)))
@@ -141,7 +143,7 @@ func receive_damage(amount: int) -> bool:
 func reset() -> void:
 	skill_cooldown = 0.0
 	skill_flash = 0.0
-	hp = 100
+	hp = max_hp
 	elapsed = 0.0
 	struck = false
 	attack_dir = 1.0
