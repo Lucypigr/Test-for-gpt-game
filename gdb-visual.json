@@ -1,0 +1,11 @@
+[
+ {"op":"wait","ms":900},
+ {"op":"screenshot"},
+ {"op":"key","key":"d","ms":2300},
+ {"op":"wait","ms":300},
+ {"op":"screenshot"},
+ {"op":"key","key":"space","ms":250},
+ {"op":"screenshot"},
+ {"op":"wait","ms":700},
+ {"op":"screenshot"}
+]
