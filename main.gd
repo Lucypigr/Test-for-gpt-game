@@ -3,6 +3,7 @@ extends Node2D
 const Dummy := preload("res://dummy.gd")
 const Player := preload("res://player.gd")
 const TouchHUD := preload("res://touch_hud.gd")
+const Route := preload("res://room_route.gd")
 const THINGS := [
 	Rect2(0, 300, 1600, 60),
 	Rect2(0, 0, 16, 300),
@@ -20,6 +21,18 @@ var camera: Camera2D
 var hud: Control
 # Tests exercise the original passive target fixture without altering production combat.
 var training_mode := false
+var single_room_mode := false
+var seed_override := -1
+var route_seed := 0
+var route_generator := Route.new()
+var current_room: Dictionary = {}
+var route_options: Array[Dictionary] = []
+var route_history: Array[String] = []
+var room_depth := 1
+var embers := 0
+var room_width := 1600
+var room_rects: Array[Rect2] = []
+var terrain_bodies: Array[StaticBody2D] = []
 var enemies: Array[CharacterBody2D] = []
 var run_state := "active"
 var alive_count := 0
@@ -29,17 +42,8 @@ const SPAWN := Vector2(96, 270)
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	for rect in THINGS:
-		var body := StaticBody2D.new()
-		body.collision_layer = 1
-		body.collision_mask = 0
-		body.position = rect.get_center()
-		var collider := CollisionShape2D.new()
-		var shape := RectangleShape2D.new()
-		shape.size = rect.size
-		collider.shape = shape
-		body.add_child(collider)
-		add_child(body)
+	_begin_route()
+	_build_terrain()
 	player = Player.new()
 	player.name = "Player"
 	player.position = SPAWN
@@ -48,7 +52,7 @@ func _ready() -> void:
 	camera.name = "Camera"
 	camera.limit_left = 0
 	camera.limit_top = 0
-	camera.limit_right = 1600
+	camera.limit_right = room_width
 	camera.limit_bottom = 360
 	camera.position_smoothing_enabled = true
 	camera.position_smoothing_speed = 8.0
@@ -74,31 +78,105 @@ const STATUE := preload("res://assets/cemetery/statue.png")
 const BUSH := preload("res://assets/cemetery/bush-small.png")
 const STONE := preload("res://assets/cemetery/stone-1.png")
 
+func _begin_route() -> void:
+	route_seed = seed_override if seed_override >= 0 else int(randi())
+	current_room = route_generator.begin(route_seed)
+	room_depth = 1
+	embers = 0
+	route_history = [String(current_room["title"])]
+	route_options.clear()
+
+func _build_terrain() -> void:
+	for body in terrain_bodies:
+		remove_child(body)
+		body.queue_free()
+	terrain_bodies.clear()
+	room_width = int(current_room["width"])
+	room_rects.clear()
+	if int(current_room["layout"]) == -1:
+		room_rects.assign(THINGS)
+	else:
+		room_rects = route_generator.terrain(current_room)
+	for rect in room_rects:
+		var body := StaticBody2D.new()
+		body.collision_layer = 1
+		body.collision_mask = 0
+		body.position = rect.get_center()
+		var collider := CollisionShape2D.new()
+		var shape := RectangleShape2D.new()
+		shape.size = rect.size
+		collider.shape = shape
+		body.add_child(collider)
+		add_child(body)
+		terrain_bodies.append(body)
+
 func _spawn_enemies() -> void:
-	for x in ENEMY_POINTS:
+	for x in current_room["points"]:
 		var enemy := Dummy.new()
 		enemy.position = Vector2(x, 270)
 		enemy.ai_enabled = not training_mode
-		enemy.hp = 51 if not training_mode else 90
+		enemy.hp = 90 if training_mode else int(current_room["hp"])
 		enemy.target = player
 		enemies.append(enemy)
 		add_child(enemy)
 	alive_count = enemies.size()
 
-func restart_run() -> void:
-	if run_state == "active":
-		return
+func _remove_enemies() -> void:
 	for enemy in enemies:
 		remove_child(enemy)
 		enemy.queue_free()
 	enemies.clear()
-	attempt += 1
-	run_state = "active"
+
+func _enter_room(room: Dictionary, carry_hp: int) -> void:
+	_remove_enemies()
+	current_room = room
+	room_depth = int(room["depth"])
+	route_options.clear()
+	_build_terrain()
 	player.reset_for_run(SPAWN)
+	player.combat.hp = clampi(carry_hp, 1, 100)
 	_spawn_enemies()
+	camera.limit_right = room_width
 	camera.reset_smoothing()
+	run_state = "active"
 	hud.reset_controls()
 	hud.queue_redraw()
+	queue_redraw()
+
+func select_route(index: int) -> bool:
+	if run_state != "route" or index < 0 or index >= route_options.size():
+		return false
+	var room: Dictionary = route_options[index]
+	var remaining_hp: int = player.combat.hp
+	route_history.append(String(room["title"]))
+	_enter_room(room, remaining_hp)
+	return true
+
+func restart_run() -> void:
+	if run_state != "defeat" and run_state != "cleared":
+		return
+	attempt += 1
+	_begin_route()
+	_enter_room(current_room, 100)
+
+func _lock_player() -> void:
+	player.run_locked = true
+	player.combat.stage = 0
+	player.combat.dash_left = 0.0
+	hud.reset_controls()
+
+func _complete_room() -> void:
+	_lock_player()
+	if single_room_mode:
+		run_state = "cleared"
+		return
+	embers += int(current_room["embers"])
+	player.combat.hp = mini(100, player.combat.hp + int(current_room["heal"]))
+	if room_depth >= Route.ROOM_COUNT:
+		run_state = "cleared"
+	else:
+		route_options = route_generator.next_options(room_depth)
+		run_state = "route"
 
 func _process(_delta: float) -> void:
 	alive_count = 0
@@ -108,20 +186,15 @@ func _process(_delta: float) -> void:
 	if run_state == "active" and not training_mode:
 		if player.defeated:
 			run_state = "defeat"
-			player.run_locked = true
-			hud.reset_controls()
+			_lock_player()
 		elif alive_count == 0:
-			run_state = "cleared"
-			player.run_locked = true
-			player.combat.stage = 0
-			player.combat.dash_left = 0.0
-			hud.reset_controls()
+			_complete_room()
 	queue_redraw()
 
 func _draw() -> void:
-	var view_left := clampf(camera.get_screen_center_position().x - 320.0, 0.0, 960.0) if is_instance_valid(camera) else 0.0
-	draw_rect(Rect2(0, 0, 1600, 360), Color("#18101f"))
-	draw_texture_rect(SKY, Rect2(view_left, -14, 640, 374), false, Color(0.82, 0.82, 0.90))
+	var view_left := clampf(camera.get_screen_center_position().x - 320.0, 0.0, float(room_width - 640)) if is_instance_valid(camera) else 0.0
+	draw_rect(Rect2(0, 0, room_width, 360), Color("#18101f"))
+	draw_texture_rect(SKY, Rect2(view_left, -14, 640, 374), false, Color(0.95, 0.65, 0.68) if current_room.get("kind") == "elite" else Color(0.82, 0.82, 0.90))
 	for i in range(-2, 8):
 		draw_texture_rect(MOUNTAINS, Rect2(i * 300 + view_left * 0.74, 38, 300, 280), false, Color(0.76, 0.76, 0.88))
 	for i in range(-2, 8):
@@ -133,7 +206,7 @@ func _draw() -> void:
 		draw_texture_rect(STATUE, Rect2(x - 25, 240, 50, 60), false, Color(0.78, 0.72, 0.87))
 	for x in [120, 410, 800, 1120, 1540]:
 		draw_texture_rect(BUSH, Rect2(x, 280, 28, 20), false)
-	for rect in THINGS:
+	for rect in room_rects:
 		draw_rect(rect, Color("#201725"))
 		if rect.size.y > 100:
 			continue

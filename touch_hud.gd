@@ -35,18 +35,33 @@ func reset_controls() -> void:
 	mouse_down = false
 	_update_controls()
 
+func route_rect(index: int) -> Rect2:
+	return Rect2(size * 0.5 + Vector2(-245 + index * 252, -35), Vector2(238, 132))
+
 func _input(event: InputEvent) -> void:
 	if is_instance_valid(world) and world.run_state != "active":
-		var retry := false
+		var point := Vector2(-100, -100)
+		var pressed := false
+		var key := 0
 		if event is InputEventKey:
-			retry = event.pressed and not event.echo and event.physical_keycode == KEY_R
+			pressed = event.pressed and not event.echo
+			key = event.physical_keycode
 		elif event is InputEventScreenTouch:
-			retry = event.pressed and not event.canceled and retry_rect().has_point(event.position)
+			pressed = event.pressed and not event.canceled
+			point = event.position
 		elif event is InputEventMouseButton:
-			retry = event.pressed and event.button_index == MOUSE_BUTTON_LEFT and retry_rect().has_point(event.position)
-		if retry:
-			world.restart_run()
-			get_viewport().set_input_as_handled()
+			pressed = event.pressed and event.button_index == MOUSE_BUTTON_LEFT
+			point = event.position
+		if pressed:
+			if world.run_state == "route":
+				for i in range(2):
+					if key == [KEY_1, KEY_2][i] or route_rect(i).has_point(point):
+						world.select_route(i)
+						get_viewport().set_input_as_handled()
+						break
+			elif key == KEY_R or retry_rect().has_point(point):
+				world.restart_run()
+				get_viewport().set_input_as_handled()
 		return
 	if event is InputEventScreenTouch:
 		if event.pressed and not event.canceled:
@@ -93,11 +108,18 @@ func _update_controls() -> void:
 func _draw() -> void:
 	var font := ThemeDB.fallback_font
 	draw_string(font, Vector2(15, 22), "ASHBOUND", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("#e6c6ac"))
-	draw_string(font, Vector2(15, 36), "HOLLOW CEMETERY  /  M03", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#9b93a2"))
+	draw_string(font, Vector2(15, 36), "%s  /  M04" % String(world.current_room.get("title", "Cemetery")).to_upper() if is_instance_valid(world) else "CEMETERY", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#9b93a2"))
 	draw_string(font, Vector2(15, 49), "A/D move   SPACE jump   J strike   K dash", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#9b93a2"))
 	if is_instance_valid(world):
 		draw_string(font, Vector2(size.x - 170, 22), "FOES  %d / %d" % [world.alive_count, world.enemies.size()], HORIZONTAL_ALIGNMENT_RIGHT, 154, 14, Color("#e6c6ac"))
-		draw_string(font, Vector2(size.x - 170, 39), "ATTEMPT  %d" % world.attempt, HORIZONTAL_ALIGNMENT_RIGHT, 154, 10, Color("#b2a2b6"))
+		draw_string(font, Vector2(size.x - 170, 39), "ROOM %d/4  |  EMBERS %d" % [world.room_depth, world.embers], HORIZONTAL_ALIGNMENT_RIGHT, 154, 10, Color("#b2a2b6"))
+	if is_instance_valid(world):
+		for i in range(3):
+			draw_line(Vector2(size.x * 0.5 - 39 + i * 26, 23), Vector2(size.x * 0.5 - 13 + i * 26, 23), Color("#655365"), 2.0)
+		for i in range(4):
+			var marker := Vector2(size.x * 0.5 - 39 + i * 26, 23)
+			draw_circle(marker, 5.0, Color("#e6c6ac") if i < world.room_depth else Color("#382a3b"))
+			draw_arc(marker, 5.0, 0, TAU, 12, Color("#b99379"), 1.0)
 	var c := centers()
 	var active := [false, false, false, false, false]
 	if is_instance_valid(player):
@@ -118,11 +140,28 @@ func _draw() -> void:
 
 
 	if is_instance_valid(world) and world.run_state != "active":
-		draw_rect(Rect2(Vector2.ZERO, size), Color(0.04, 0.025, 0.07, 0.82))
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.04, 0.025, 0.07, 0.91))
 		var center := size * 0.5
+		if world.run_state == "route":
+			draw_string(font, center + Vector2(-240, -104), "CHOOSE YOUR PATH", HORIZONTAL_ALIGNMENT_CENTER, 480, 25, Color("#ffd293"))
+			draw_string(font, center + Vector2(-240, -79), "Room %d cleared  |  HP %d / 100  |  Embers %d" % [world.room_depth, player.combat.hp, world.embers], HORIZONTAL_ALIGNMENT_CENTER, 480, 12, Color("#e6c6ac"))
+			for i in range(world.route_options.size()):
+				var option: Dictionary = world.route_options[i]
+				var rect := route_rect(i)
+				var elite: bool = option["kind"] == "elite"
+				var accent := Color("#ed8274") if elite else Color("#b8d5b0")
+				draw_rect(rect, Color("#322333") if elite else Color("#26332f"))
+				draw_rect(rect, accent, false, 1.5)
+				draw_string(font, rect.position + Vector2(12, 23), "%d  /  %s" % [i + 1, "ELITE" if elite else "COMBAT"], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, accent)
+				draw_string(font, rect.position + Vector2(12, 49), String(option["title"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color("#fff0dc"))
+				draw_string(font, rect.position + Vector2(12, 76), "%d foes  |  %d HP each" % [option["points"].size(), option["hp"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("#e6c6ac"))
+				draw_string(font, rect.position + Vector2(12, 98), "Clear: +%d embers, +%d HP" % [option["embers"], option["heal"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, accent)
+				draw_string(font, rect.position + Vector2(12, 119), "TAP / KEY %d" % (i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#b2a2b6"))
+			return
 		var win: bool = world.run_state == "cleared"
-		draw_string(font, center + Vector2(-160, -26), "AREA CLEARED" if win else "YOU FELL", HORIZONTAL_ALIGNMENT_CENTER, 320, 25, Color("#ffd293") if win else Color("#f07b76"))
-		draw_string(font, center + Vector2(-160, -1), "All foes defeated.  Run again?" if win else "The cemetery awaits your return.", HORIZONTAL_ALIGNMENT_CENTER, 320, 12, Color("#e6c6ac"))
+		draw_string(font, center + Vector2(-160, -40), "RUN CLEARED" if win else "YOU FELL", HORIZONTAL_ALIGNMENT_CENTER, 320, 25, Color("#ffd293") if win else Color("#f07b76"))
+		draw_string(font, center + Vector2(-210, -12), "Room %d/4  |  Embers %d  |  Attempt %d" % [world.room_depth, world.embers, world.attempt], HORIZONTAL_ALIGNMENT_CENTER, 420, 13, Color("#e6c6ac"))
+		draw_string(font, center + Vector2(-210, 9), "Begin a new route" if win else "The cemetery awaits your return.", HORIZONTAL_ALIGNMENT_CENTER, 420, 12, Color("#b2a2b6"))
 		draw_rect(retry_rect(), Color("#513245"))
 		draw_rect(retry_rect(), Color("#d7a77e"), false, 1.5)
 		draw_string(font, retry_rect().position + Vector2(0, 25), "RETRY / R", HORIZONTAL_ALIGNMENT_CENTER, retry_rect().size.x, 15, Color("#fff0dc"))

@@ -26,6 +26,7 @@ func wait_for_state(enemy, wanted: int, limit: int) -> bool:
 
 func _run() -> void:
 	var world = load("res://main.tscn").instantiate()
+	world.single_room_mode = true
 	root.add_child(world)
 	await frames(10)
 	var p = world.player
