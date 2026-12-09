@@ -18,6 +18,8 @@ var displayed_count := -1
 var displayed_state := ""
 
 func _process(_dt: float) -> void:
+	if is_instance_valid(world) and is_instance_valid(world.boss):
+		queue_redraw()
 	if is_instance_valid(player) and player.combat.skill != "":
 		queue_redraw()
 	if is_instance_valid(player) and displayed_hp != player.combat.hp:
@@ -122,7 +124,7 @@ func _update_controls() -> void:
 func _draw() -> void:
 	var font := ThemeDB.fallback_font
 	draw_string(font, Vector2(15, 22), "ASHBOUND", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("#e6c6ac"))
-	draw_string(font, Vector2(15, 36), "%s  /  M05" % String(world.current_room.get("title", "Cemetery")).to_upper() if is_instance_valid(world) else "CEMETERY", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#9b93a2"))
+	draw_string(font, Vector2(15, 36), "%s  /  M06" % String(world.current_room.get("title", "Cemetery")).to_upper() if is_instance_valid(world) else "CEMETERY", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#9b93a2"))
 	draw_string(font, Vector2(15, 49), "A/D move   SPACE jump   J strike   K dash   L skill", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#9b93a2"))
 	if is_instance_valid(world):
 		draw_string(font, Vector2(size.x - 170, 22), "FOES  %d / %d" % [world.alive_count, world.enemies.size()], HORIZONTAL_ALIGNMENT_RIGHT, 154, 14, Color("#e6c6ac"))
@@ -134,6 +136,14 @@ func _draw() -> void:
 			var marker := Vector2(size.x * 0.5 - 39 + i * 26, 23)
 			draw_circle(marker, 5.0, Color("#e6c6ac") if i < world.room_depth else Color("#382a3b"))
 			draw_arc(marker, 5.0, 0, TAU, 12, Color("#b99379"), 1.0)
+	if is_instance_valid(world) and is_instance_valid(world.boss) and world.run_state == "active":
+		var boss = world.boss
+		var bar := Rect2(size.x * 0.5 - 105, 105, 210, 7)
+		var accent := Color("#f17b76") if boss.phase == 2 else Color("#c9a2ba")
+		draw_string(font, bar.position + Vector2(0, -5), "GRAVE WARDEN  /  PHASE %d" % boss.phase, HORIZONTAL_ALIGNMENT_CENTER, bar.size.x, 11, accent)
+		draw_rect(bar, Color("#2e202d"))
+		draw_rect(Rect2(bar.position, Vector2(bar.size.x * float(boss.hp) / boss.max_hp, bar.size.y)), accent)
+		draw_rect(bar, Color("#8c685f"), false, 1)
 	var c := centers()
 	var active := [false, false, false, false, false, false]
 	if is_instance_valid(player):
@@ -198,13 +208,14 @@ func _draw() -> void:
 			for i in range(world.route_options.size()):
 				var option: Dictionary = world.route_options[i]
 				var rect := route_rect(i)
-				var elite: bool = option["kind"] == "elite"
+				var elite: bool = option["kind"] in ["elite", "boss_elite"]
+				var is_boss: bool = String(option["kind"]).begins_with("boss")
 				var accent := Color("#ed8274") if elite else Color("#b8d5b0")
 				draw_rect(rect, Color("#322333") if elite else Color("#26332f"))
 				draw_rect(rect, accent, false, 1.5)
-				draw_string(font, rect.position + Vector2(12, 23), "%d  /  %s" % [i + 1, "ELITE" if elite else "COMBAT"], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, accent)
+				draw_string(font, rect.position + Vector2(12, 23), "%d  /  %s" % [i + 1, ("ELITE BOSS" if elite else "BOSS") if is_boss else ("ELITE" if elite else "COMBAT")], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, accent)
 				draw_string(font, rect.position + Vector2(12, 49), String(option["title"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color("#fff0dc"))
-				draw_string(font, rect.position + Vector2(12, 76), "%d foes  |  %d HP each" % [option["points"].size(), option["hp"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("#e6c6ac"))
+				draw_string(font, rect.position + Vector2(12, 76), "Warden  |  %d HP" % option["hp"] if is_boss else "%d foes  |  %d HP each" % [option["points"].size(), option["hp"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("#e6c6ac"))
 				draw_string(font, rect.position + Vector2(12, 98), "Clear: +%d embers, +%d HP" % [option["embers"], option["heal"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, accent)
 				draw_string(font, rect.position + Vector2(12, 119), "TAP / KEY %d" % (i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#b2a2b6"))
 			return

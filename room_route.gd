@@ -11,7 +11,12 @@ func next_options(depth: int) -> Array[Dictionary]:
 	if depth >= ROOM_COUNT:
 		return []
 	var next_depth := depth + 1
+	if next_depth == ROOM_COUNT:
+		return [_boss_room(false), _boss_room(true)]
 	return [_make_room(next_depth, false), _make_room(next_depth, true)]
+
+func _boss_room(elite: bool) -> Dictionary:
+	return {"title": "Cursed Throne" if elite else "Warden's Gate", "kind": "boss_elite" if elite else "boss", "depth": ROOM_COUNT, "width": 880, "layout": -2, "points": [550], "hp": 290 if elite else 230, "embers": 20 if elite else 12, "heal": 0}
 
 func _make_room(depth: int, elite: bool) -> Dictionary:
 	var widths := [960, 1120, 1280]
@@ -39,6 +44,8 @@ func _make_room(depth: int, elite: bool) -> Dictionary:
 func terrain(room: Dictionary) -> Array[Rect2]:
 	var width: float = float(room["width"])
 	var result: Array[Rect2] = [Rect2(0, 300, width, 60), Rect2(0, 0, 16, 300), Rect2(width - 16, 0, 16, 300)]
+	if int(room["layout"]) == -2:
+		return result
 	var fractions: Array[float]
 	var heights: Array[float]
 	match int(room["layout"]):

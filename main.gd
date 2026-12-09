@@ -1,6 +1,8 @@
 extends Node2D
 
 const Dummy := preload("res://dummy.gd")
+const HexEnemy := preload("res://hex_enemy.gd")
+const Boss := preload("res://boss.gd")
 const Player := preload("res://player.gd")
 const TouchHUD := preload("res://touch_hud.gd")
 const Route := preload("res://room_route.gd")
@@ -38,6 +40,7 @@ var room_width := 1600
 var room_rects: Array[Rect2] = []
 var terrain_bodies: Array[StaticBody2D] = []
 var enemies: Array[CharacterBody2D] = []
+var boss: CharacterBody2D
 var run_state := "active"
 var alive_count := 0
 var attempt := 1
@@ -117,8 +120,19 @@ func _build_terrain() -> void:
 		terrain_bodies.append(body)
 
 func _spawn_enemies() -> void:
-	for x in current_room["points"]:
-		var enemy := Dummy.new()
+	var kind: String = current_room["kind"]
+	var points: Array = current_room["points"]
+	for i in range(points.size()):
+		var enemy: CharacterBody2D
+		if kind.begins_with("boss"):
+			enemy = Boss.new()
+			enemy.elite = kind == "boss_elite"
+			boss = enemy
+		elif not training_mode and room_depth >= 2 and i == points.size() - 1:
+			enemy = HexEnemy.new()
+		else:
+			enemy = Dummy.new()
+		var x: int = points[i]
 		enemy.position = Vector2(x, 270)
 		enemy.ai_enabled = not training_mode
 		enemy.hp = 90 if training_mode else int(current_room["hp"])
@@ -128,6 +142,7 @@ func _spawn_enemies() -> void:
 	alive_count = enemies.size()
 
 func _remove_enemies() -> void:
+	boss = null
 	for enemy in enemies:
 		remove_child(enemy)
 		enemy.queue_free()
@@ -222,7 +237,7 @@ func _process(_delta: float) -> void:
 func _draw() -> void:
 	var view_left := clampf(camera.get_screen_center_position().x - 320.0, 0.0, float(room_width - 640)) if is_instance_valid(camera) else 0.0
 	draw_rect(Rect2(0, 0, room_width, 360), Color("#18101f"))
-	draw_texture_rect(SKY, Rect2(view_left, -14, 640, 374), false, Color(0.95, 0.65, 0.68) if current_room.get("kind") == "elite" else Color(0.82, 0.82, 0.90))
+	draw_texture_rect(SKY, Rect2(view_left, -14, 640, 374), false, Color(0.95, 0.65, 0.68) if current_room.get("kind") in ["elite", "boss_elite", "boss"] else Color(0.82, 0.82, 0.90))
 	for i in range(-2, 8):
 		draw_texture_rect(MOUNTAINS, Rect2(i * 300 + view_left * 0.74, 38, 300, 280), false, Color(0.76, 0.76, 0.88))
 	for i in range(-2, 8):
