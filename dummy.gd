@@ -3,6 +3,8 @@ extends CharacterBody2D
 var hp := 90
 var flash := 0.0
 var freeze := 0.0
+var art_time := 0.0
+var death_time := 0.0
 
 func _ready() -> void:
 	add_to_group("damageable")
@@ -25,6 +27,9 @@ func receive_hit(amount: int, direction: float, strength: float) -> bool:
 	return true
 
 func _physics_process(dt: float) -> void:
+	art_time += dt
+	if hp <= 0:
+		death_time += dt
 	flash = maxf(0.0, flash - dt)
 	freeze = maxf(0.0, freeze - dt)
 	if freeze <= 0.0:
@@ -34,14 +39,15 @@ func _physics_process(dt: float) -> void:
 		move_and_slide()
 	queue_redraw()
 
+const SKELETON := [preload("res://assets/cemetery/skeleton-1.png"), preload("res://assets/cemetery/skeleton-2.png"), preload("res://assets/cemetery/skeleton-3.png"), preload("res://assets/cemetery/skeleton-4.png"), preload("res://assets/cemetery/skeleton-5.png"), preload("res://assets/cemetery/skeleton-6.png"), preload("res://assets/cemetery/skeleton-7.png"), preload("res://assets/cemetery/skeleton-8.png")]
+const DEATH := [preload("res://assets/cemetery/enemy-death-1.png"), preload("res://assets/cemetery/enemy-death-2.png"), preload("res://assets/cemetery/enemy-death-3.png"), preload("res://assets/cemetery/enemy-death-4.png"), preload("res://assets/cemetery/enemy-death-5.png")]
 func _draw() -> void:
 	if hp <= 0:
-		draw_rect(Rect2(-11, 7, 22, 6), Color("#62515a"))
-		draw_rect(Rect2(2, 3, 8, 7), Color("#9c8880"))
+		var frame := int(death_time * 13.0)
+		if frame < DEATH.size():
+			draw_texture_rect(DEATH[frame], Rect2(-17.6, -28.6, 35.2, 41.6), false)
 		return
-	var armor := Color.WHITE if flash > 0.0 else Color("#77616e")
-	draw_rect(Rect2(-8,-13,16,24), armor)
-	draw_rect(Rect2(-10,-3,20,14), Color("#48323d"))
-	draw_rect(Rect2(-5,-9,10,3), Color("#ff725e"))
-	draw_rect(Rect2(-13,-23,26,3), Color("#27222b"))
-	draw_rect(Rect2(-13,-23,26.0 * hp / 90.0,3), Color("#d86762"))
+	var art: Texture2D = SKELETON[int(art_time * 8.0) % SKELETON.size()] if absf(velocity.x) > 10.0 else SKELETON[0]
+	draw_texture_rect(art, Rect2(-17.6, -28.6, 35.2, 41.6), false, Color(1.0, 0.7, 0.7) if flash > 0.0 else Color.WHITE)
+	draw_rect(Rect2(-13,-31,26,3), Color("#27222b"))
+	draw_rect(Rect2(-13,-31,26.0 * hp / 90.0,3), Color("#d86762"))

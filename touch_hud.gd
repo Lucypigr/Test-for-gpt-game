@@ -66,7 +66,7 @@ func _update_controls() -> void:
 func _draw() -> void:
 	var font := ThemeDB.fallback_font
 	draw_string(font, Vector2(15, 22), "ASHBOUND", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("#e6c6ac"))
-	draw_string(font, Vector2(15, 36), "RUINED KEEP  /  M02", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#9b93a2"))
+	draw_string(font, Vector2(15, 36), "HOLLOW CEMETERY  /  M02 ART", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#9b93a2"))
 	draw_string(font, Vector2(15, 49), "A/D move   SPACE jump   J strike   K dash", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#9b93a2"))
 	var c := centers()
 	var active := [false, false, false, false, false]
@@ -85,3 +85,4 @@ func _draw() -> void:
 		var back := c[i] - dir * 6.0
 		var side := dir.orthogonal() * 8.0
 		draw_colored_polygon(PackedVector2Array([tip, back + side, back - side]), Color("#e6c6ac"))
+
