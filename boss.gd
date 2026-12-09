@@ -12,11 +12,12 @@ const SLASH_REACH := 62.0
 const SLAM_REACH := 115.0
 const CHARGE_SPEED := 310.0
 
-func receive_hit(amount: int, _direction: float, _strength: float) -> bool:
+func receive_hit(amount: int, direction: float, _strength: float) -> bool:
 	if hp <= 0 or amount <= 0:
 		return false
 	hp = maxi(0, hp - amount)
 	flash = 0.13
+	impact_direction = direction
 	# Super armor: damage still applies, but rapid combos cannot stun-lock the boss.
 	if hp <= 0:
 		state = State.DEAD
@@ -142,6 +143,7 @@ func _draw() -> void:
 			Art.draw_frame(self, sample[0], sample[1], facing, Vector2(125, 167), 0.78, Color(1, 1, 1, clampf((0.9 - death_time) / 0.25, 0, 1)))
 		return
 	Art.draw_frame(self, sample[0], sample[1], facing, Vector2(125, 167), 0.78, tint)
+	_draw_hit_sparks()
 	if state == State.WINDUP and charging_left <= 0:
 		var progress := 1.0 - clampf(state_left / windup_total, 0, 1)
 		var c := Color(1.0,0.32,0.22,0.25 + progress * 0.55)

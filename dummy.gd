@@ -20,6 +20,7 @@ var flash := 0.0
 var freeze := 0.0
 var art_time := 0.0
 var death_time := 0.0
+var impact_direction := 1.0
 
 func _ready() -> void:
 	max_hp = hp
@@ -37,6 +38,7 @@ func receive_hit(amount: int, direction: float, strength: float) -> bool:
 		return false
 	hp = maxi(0, hp - amount)
 	flash = 0.16
+	impact_direction = direction
 	freeze = 0.045
 	velocity.x = direction * strength
 	if hp <= 0:
@@ -62,15 +64,32 @@ func _visible_target() -> bool:
 	var query := PhysicsRayQueryParameters2D.create(global_position, target.global_position, 1, [get_rid()])
 	return get_world_2d().direct_space_state.intersect_ray(query).is_empty()
 
+func melee_reach() -> float:
+	return 48.0 if visual_type == "goblin" else (60.0 if visual_type == "mushroom" else REACH)
+
+func melee_windup() -> float:
+	return 0.30 if visual_type == "goblin" else (0.72 if visual_type == "mushroom" else WINDUP_TIME)
+
+func melee_recovery() -> float:
+	return 0.58 if visual_type == "goblin" else (0.95 if visual_type == "mushroom" else RECOVERY_TIME)
+
+func melee_damage() -> int:
+	return 12 if visual_type == "goblin" else (19 if visual_type == "mushroom" else DAMAGE)
+
+func melee_speed() -> float:
+	return 108.0 if visual_type == "goblin" else (39.0 if visual_type == "mushroom" else WALK_SPEED)
+
 func _strike() -> void:
 	swing_left = 0.16
 	if not _target_valid():
 		return
 	var offset: Vector2 = target.global_position - global_position
-	if offset.x * facing < -5.0 or offset.x * facing > REACH or absf(offset.y) > 25.0:
+	if absf(offset.y) > 25.0:
+		return
+	if absf(offset.x) > melee_reach() if visual_type == "mushroom" else (offset.x * facing < -5.0 or offset.x * facing > melee_reach()):
 		return
 	if _visible_target():
-		target.receive_damage(DAMAGE)
+		target.receive_damage(melee_damage())
 
 func _think(dt: float) -> float:
 	if not _target_valid():
@@ -81,7 +100,11 @@ func _think(dt: float) -> float:
 		if state_left <= 0.0:
 			_strike()
 			state = State.RECOVER
-			state_left = RECOVERY_TIME
+			state_left = melee_recovery()
+			return 0.0
+		# Goblins cover a short distance at the end of their visible windup.
+		if visual_type == "goblin" and state_left < 0.10:
+			return facing * clampf((target.global_position.x - global_position.x) * facing - 12.0, 0.0, 180.0 * dt) / dt
 		return 0.0
 	if state == State.RECOVER:
 		state_left -= dt
@@ -94,13 +117,13 @@ func _think(dt: float) -> float:
 	var offset: Vector2 = target.global_position - global_position
 	if absf(offset.x) > 2.0:
 		facing = signf(offset.x)
-	if absf(offset.x) <= REACH - 4.0 and absf(offset.y) <= 25.0 and is_on_floor():
+	if absf(offset.x) <= melee_reach() - 4.0 and absf(offset.y) <= 25.0 and is_on_floor():
 		state = State.WINDUP
-		state_left = WINDUP_TIME
+		state_left = melee_windup()
 		return 0.0
 	state = State.CHASE
 	# Stay on the floor below a jumping player without jittering at the same x.
-	return facing * WALK_SPEED if absf(offset.x) > 22.0 else 0.0
+	return facing * melee_speed() if absf(offset.x) > 22.0 else 0.0
 
 func _physics_process(dt: float) -> void:
 	art_time += dt
@@ -115,7 +138,10 @@ func _physics_process(dt: float) -> void:
 		if not is_on_floor():
 			velocity.y = minf(velocity.y + 1050.0 * dt, 540.0)
 		var desired := _think(dt) if ai_enabled else 0.0
-		velocity.x = move_toward(velocity.x, desired, 650.0 * dt)
+		if visual_type == "goblin" and state == State.WINDUP and state_left < 0.10:
+			velocity.x = desired
+		else:
+			velocity.x = move_toward(velocity.x, desired, 650.0 * dt)
 		move_and_slide()
 	queue_redraw()
 
@@ -139,7 +165,7 @@ func animation_sample() -> Array:
 	if state == State.WINDUP:
 		if visual_type == "mage":
 			return [sheets[0], Art.loop(sheets[0], art_time, 12)]
-		return [sheets[2], Art.progress(sheets[2], (1.0 - state_left / WINDUP_TIME) * 0.75)]
+		return [sheets[2], Art.progress(sheets[2], (1.0 - state_left / melee_windup()) * 0.75)]
 	if absf(velocity.x) > 10.0:
 		return [sheets[1], Art.loop(sheets[1], art_time, 10)]
 	return [sheets[0], Art.loop(sheets[0], art_time, 6)]
@@ -148,6 +174,17 @@ func _draw_body(tint: Color = Color.WHITE) -> void:
 	var sample := animation_sample()
 	var scale := 0.70 if visual_type == "skeleton" else (0.66 if visual_type == "mage" else 0.90)
 	Art.draw_frame(self, sample[0], sample[1], facing, Vector2(75, 101), scale, tint)
+
+func _draw_hit_sparks() -> void:
+	if flash <= 0.0 or hp <= 0:
+		return
+	var t := 1.0 - clampf(flash / 0.16, 0.0, 1.0)
+	for i in range(7):
+		var angle := -1.0 + 2.0 * i / 6.0
+		var ray := Vector2(cos(angle) * impact_direction, sin(angle))
+		var pos := ray * (5.0 + t * 20.0)
+		draw_line(pos, pos + ray * (5.0 - 2.5 * t), Color(1.0, 0.77, 0.35, 1.0 - t), 2.0)
+		draw_rect(Rect2(pos - Vector2.ONE, Vector2(2, 2)), Color(1.0, 0.94, 0.75, 1.0-t))
 
 func _draw() -> void:
 	if hp <= 0:
@@ -158,11 +195,18 @@ func _draw() -> void:
 	if state == State.WINDUP:
 		tint = Color(1.0, 0.54, 0.38) if int(art_time * 12.0) % 2 == 0 else Color(1.0, 0.86, 0.60)
 	_draw_body(tint)
+	_draw_hit_sparks()
 	if state == State.WINDUP:
-		draw_line(Vector2(0, 12), Vector2(facing * REACH, 12), Color(1, 0.28, 0.18, 0.85), 3.0)
-		draw_circle(Vector2(0, -37), 3.0 + 2.0 * (1.0 - state_left / WINDUP_TIME), Color("#ffba65"))
+		if visual_type == "mushroom":
+			draw_line(Vector2(-melee_reach(), 12), Vector2(melee_reach(), 12), Color(1, 0.48, 0.18, 0.85), 4.0)
+		else:
+			draw_line(Vector2(0, 12), Vector2(facing * melee_reach(), 12), Color(1, 0.28, 0.18, 0.85), 3.0)
+		draw_circle(Vector2(0, -37), 3.0 + 2.0 * (1.0 - state_left / melee_windup()), Color("#ffba65"))
 	if swing_left > 0.0:
 		var angle := 0.0 if facing > 0 else PI
-		draw_arc(Vector2.ZERO, REACH, angle - 0.75, angle + 0.75, 14, Color(1, 0.39, 0.22, swing_left / 0.16), 4.0, true)
+		if visual_type == "mushroom":
+			draw_arc(Vector2.ZERO, melee_reach(), PI, TAU, 24, Color(1, 0.64, 0.26, swing_left / 0.16), 4.0, true)
+		else:
+			draw_arc(Vector2.ZERO, melee_reach(), angle - 0.75, angle + 0.75, 14, Color(1, 0.39, 0.22, swing_left / 0.16), 4.0, true)
 	draw_rect(Rect2(-13,-31,26,3), Color("#27222b"))
 	draw_rect(Rect2(-13,-31,26.0 * hp / max_hp,3), Color("#d86762"))

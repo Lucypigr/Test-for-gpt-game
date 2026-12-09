@@ -24,7 +24,7 @@ func _make_room(depth: int, elite: bool) -> Dictionary:
 	var elite_names := ["血色墓穴", "灰燼地窖", "月下骨堂"]
 	var variant := rng.randi_range(0, 2)
 	var width: int = widths[rng.randi_range(0, widths.size() - 1)]
-	var count := (3 if elite else 2) + rng.randi_range(0, 1)
+	var count := (3 if elite else 2) + rng.randi_range(0, 1) + (1 if depth >= 3 else 0)
 	var points: Array[int] = []
 	for i in range(count):
 		var center := int(220.0 + float(width - 380) * i / maxf(float(count - 1), 1.0))

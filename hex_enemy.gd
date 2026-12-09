@@ -58,6 +58,7 @@ func _draw() -> void:
 		super._draw()
 		return
 	_draw_body(Color.WHITE if flash <= 0 else Color("#ff969b"))
+	_draw_hit_sparks()
 	if state == State.WINDUP:
 		var glow := 1.0 - clampf(state_left / HEX_WINDUP, 0, 1)
 		draw_line(Vector2.ZERO, Vector2(facing * HEX_RANGE, 0), Color(0.7, 0.45, 1.0, 0.32 + glow * 0.35), 1)

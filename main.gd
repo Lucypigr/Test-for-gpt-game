@@ -2,6 +2,7 @@ extends Node2D
 
 const Dummy := preload("res://dummy.gd")
 const HexEnemy := preload("res://hex_enemy.gd")
+const FlyingEye := preload("res://flying_eye.gd")
 const Boss := preload("res://boss.gd")
 const Player := preload("res://player.gd")
 const TouchHUD := preload("res://touch_hud.gd")
@@ -150,6 +151,8 @@ func _spawn_enemies() -> void:
 			boss = enemy
 		elif not training_mode and room_depth >= 2 and i == points.size() - 1:
 			enemy = HexEnemy.new()
+		elif not training_mode and room_depth == 3 and i == 1:
+			enemy = FlyingEye.new()
 		else:
 			enemy = Dummy.new()
 			if not training_mode and room_depth == 2 and i == 0:
@@ -157,7 +160,7 @@ func _spawn_enemies() -> void:
 			elif not training_mode and room_depth >= 3 and i == 0:
 				enemy.visual_type = "mushroom"
 		var x: int = points[i]
-		enemy.position = Vector2(x, 270)
+		enemy.position = Vector2(x, 190 if enemy is FlyingEye else 270)
 		enemy.ai_enabled = not training_mode
 		enemy.hp = 90 if training_mode else int(current_room["hp"])
 		enemy.target = player
