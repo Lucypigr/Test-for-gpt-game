@@ -63,6 +63,18 @@ jobs:
         run: |
           set -euo pipefail
           test -f project.godot
+          # Godot Web validates texture import formats even for a procedural scene.
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("project.godot")
+          s = p.read_text()
+          keys = ["textures/vram_compression/import_etc2_astc", "textures/vram_compression/import_s3tc_bptc"]
+          s = "\n".join(line for line in s.split("\n") if not any(line.startswith(key + "=") for key in keys))
+          if "[rendering]" not in s:
+              s += "\n[rendering]\n"
+          s = s.replace("[rendering]", "[rendering]\n" + "\n".join(key + "=true" for key in keys), 1)
+          p.write_text(s)
+          PY
           cat > export_presets.cfg <<'PRESET'
           [preset.0]
           name="Web"
