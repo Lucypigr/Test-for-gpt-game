@@ -48,7 +48,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.local/share/godot/export_templates/4.4.1.stable
-          key: godot-4.4.1-web-nothreads-v1
+          key: godot-4.4.1-web-nothreads-v2
       - name: Install Web export template
         if: steps.templates.outputs.cache-hit != 'true'
         shell: bash
@@ -57,7 +57,7 @@ jobs:
           TEMPLATE_DIR="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
           mkdir -p "$TEMPLATE_DIR"
           curl -fL --retry 3 "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz" -o "$RUNNER_TEMP/templates.tpz"
-          unzip -j "$RUNNER_TEMP/templates.tpz" 'templates/web_nothreads_release.zip' 'templates/version.txt' -d "$TEMPLATE_DIR"
+          unzip -j "$RUNNER_TEMP/templates.tpz" 'templates/web_nothreads_release.zip' 'templates/web_nothreads_debug.zip' 'templates/version.txt' -d "$TEMPLATE_DIR"
       - name: Export single-threaded Web build
         shell: bash
         run: |
@@ -68,9 +68,17 @@ jobs:
           name="Web"
           platform="Web"
           runnable=true
+          advanced_options=false
+          dedicated_server=false
+          custom_features=""
           export_filter="all_resources"
+          include_filter=""
           exclude_filter="tests/*,gdb-visual.json"
           export_path=""
+          encryption_include_filters=""
+          encryption_exclude_filters=""
+          encrypt_pck=false
+          encrypt_directory=false
           script_export_mode=2
 
           [preset.0.options]
@@ -82,7 +90,7 @@ jobs:
           vram_texture_compression/for_mobile=true
           html/export_icon=false
           html/custom_html_shell=""
-          html/head_include="<meta name=\"viewport\" content=\"width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no\">"
+          html/head_include=""
           html/canvas_resize_policy=2
           html/focus_canvas_on_start=true
           html/experimental_virtual_keyboard=false
