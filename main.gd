@@ -4,6 +4,7 @@ const Dummy := preload("res://dummy.gd")
 const Player := preload("res://player.gd")
 const TouchHUD := preload("res://touch_hud.gd")
 const Route := preload("res://room_route.gd")
+const Upgrades := preload("res://upgrades.gd")
 const THINGS := [
 	Rect2(0, 300, 1600, 60),
 	Rect2(0, 0, 16, 300),
@@ -22,6 +23,9 @@ var hud: Control
 # Tests exercise the original passive target fixture without altering production combat.
 var training_mode := false
 var single_room_mode := false
+var upgrades_enabled := true
+var reward_generator := Upgrades.new()
+var reward_options: Array[String] = []
 var seed_override := -1
 var route_seed := 0
 var route_generator := Route.new()
@@ -81,6 +85,8 @@ const STONE := preload("res://assets/cemetery/stone-1.png")
 func _begin_route() -> void:
 	route_seed = seed_override if seed_override >= 0 else int(randi())
 	current_room = route_generator.begin(route_seed)
+	reward_generator.begin(route_seed)
+	reward_options.clear()
 	room_depth = 1
 	embers = 0
 	route_history = [String(current_room["title"])]
@@ -156,6 +162,7 @@ func restart_run() -> void:
 	if run_state != "defeat" and run_state != "cleared":
 		return
 	attempt += 1
+	player.combat.reset_build()
 	_begin_route()
 	_enter_room(current_room, 100)
 
@@ -171,12 +178,33 @@ func _complete_room() -> void:
 		run_state = "cleared"
 		return
 	embers += int(current_room["embers"])
-	player.combat.hp = mini(100, player.combat.hp + int(current_room["heal"]))
+	player.combat.hp = mini(100, player.combat.hp + int(current_room["heal"]) + player.combat.clear_heal_bonus())
 	if room_depth >= Route.ROOM_COUNT:
 		run_state = "cleared"
 	else:
 		route_options = route_generator.next_options(room_depth)
-		run_state = "route"
+		if upgrades_enabled:
+			reward_options = reward_generator.offer(player.combat.weapon, player.combat.skill)
+			run_state = "reward"
+		else:
+			run_state = "route"
+
+func select_reward(index: int) -> bool:
+	if run_state != "reward" or index < 0 or index >= reward_options.size():
+		return false
+	var item: String = reward_options[index]
+	match Upgrades.ITEMS[item]["kind"]:
+		"WEAPON":
+			player.combat.weapon = item
+		"SKILL":
+			player.combat.skill = item
+		"RELIC":
+			player.combat.relics[item] = int(player.combat.relics.get(item, 0)) + 1
+	reward_options.clear()
+	run_state = "route"
+	hud.reset_controls()
+	hud.queue_redraw()
+	return true
 
 func _process(_delta: float) -> void:
 	alive_count = 0

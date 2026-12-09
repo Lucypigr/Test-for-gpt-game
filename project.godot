@@ -36,6 +36,11 @@ dash={
 "events": [Object(InputEventKey,"physical_keycode":75)]
 }
 
+skill={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"physical_keycode":76)]
+}
+
 [input_devices]
 pointing/emulate_mouse_from_touch=false
 

@@ -21,11 +21,44 @@ var air_dash_used := false
 var hitstop := 0.0
 var hurt_left := 0.0
 var attack_dir := 1.0
+var weapon := "blade"
+var skill := ""
+var relics: Dictionary = {}
+var skill_cooldown := 0.0
+var skill_flash := 0.0
+var skill_dir := 1.0
+
+func attack_duration(index: int) -> float:
+	return float(DURATIONS[index]) * (0.72 if weapon == "rapier" else (1.42 if weapon == "cleaver" else 1.0))
+
+func attack_reach(index: int) -> float:
+	return float(REACH[index]) + (16.0 if weapon == "rapier" else (8.0 if weapon == "cleaver" else 0.0))
+
+func attack_damage(index: int) -> int:
+	var multiplier := 0.78 if weapon == "rapier" else (1.65 if weapon == "cleaver" else 1.0)
+	return maxi(1, roundi(float(DAMAGE[index]) * multiplier * (1.0 + 0.2 * int(relics.get("fang", 0)))))
+
+func dash_interval() -> float:
+	return DASH_COOLDOWN * pow(0.8, int(relics.get("feather", 0)))
+
+func clear_heal_bonus() -> int:
+	return 10 * int(relics.get("heart", 0))
+
+func skill_interval() -> float:
+	return 5.0 if skill == "flame" else 4.0
+
+func reset_build() -> void:
+	weapon = "blade"
+	skill = ""
+	relics.clear()
+
 
 func _init(owner: CharacterBody2D) -> void:
 	player = owner
 
-func tick(dt: float, attack: bool, dash: bool, axis: float, facing: float) -> bool:
+func tick(dt: float, attack: bool, dash: bool, axis: float, facing: float, cast: bool = false) -> bool:
+	skill_cooldown = maxf(0.0, skill_cooldown - dt)
+	skill_flash = maxf(0.0, skill_flash - dt)
 	dash_left = maxf(0.0, dash_left - dt)
 	dash_cooldown = maxf(0.0, dash_cooldown - dt)
 	hurt_left = maxf(0.0, hurt_left - dt)
@@ -39,12 +72,20 @@ func tick(dt: float, attack: bool, dash: bool, axis: float, facing: float) -> bo
 	if dash and dash_cooldown <= 0.0 and dash_left <= 0.0 and not air_dash_used:
 		dash_dir = signf(axis) if absf(axis) > 0.1 else facing
 		dash_left = DASH_TIME
-		dash_cooldown = DASH_COOLDOWN
+		dash_cooldown = dash_interval()
 		if not player.is_on_floor():
 			air_dash_used = true
 		stage = 0
 		queued = false
 	if dash_left > 0.0:
+		return false
+	if cast and skill != "" and skill_cooldown <= 0.0:
+		stage = 0
+		queued = false
+		skill_dir = facing
+		skill_cooldown = skill_interval()
+		skill_flash = 0.26
+		_hit_targets(130.0 if skill == "flame" else 86.0, 42 if skill == "flame" else 32, facing, skill == "nova", 36.0, 130.0)
 		return false
 	if attack:
 		if stage == 0:
@@ -53,10 +94,10 @@ func tick(dt: float, attack: bool, dash: bool, axis: float, facing: float) -> bo
 			queued = true
 	if stage > 0:
 		elapsed += dt
-		if not struck and elapsed >= WINDUP[stage - 1]:
+		if not struck and elapsed >= float(WINDUP[stage - 1]) * attack_duration(stage - 1) / float(DURATIONS[stage - 1]):
 			struck = true
 			_strike()
-		if elapsed >= DURATIONS[stage - 1]:
+		if elapsed >= attack_duration(stage - 1):
 			if queued and stage < 3:
 				_begin(stage + 1, facing)
 			else:
@@ -72,17 +113,23 @@ func _begin(next: int, facing: float) -> void:
 	attack_dir = facing
 
 func _strike() -> void:
+	if _hit_targets(attack_reach(stage - 1), attack_damage(stage - 1), attack_dir, false, 25.0, 85.0 + stage * 22.0):
+		hitstop = 0.045 if stage < 3 else 0.07
+
+func _hit_targets(reach: float, damage: int, direction: float, radial: bool, height: float, force: float) -> bool:
+	var hit := false
 	for target in player.get_tree().get_nodes_in_group("damageable"):
 		if not is_instance_valid(target) or not target.has_method("receive_hit"):
 			continue
 		var offset: Vector2 = target.global_position - player.global_position
-		if offset.x * attack_dir < -5.0 or offset.x * attack_dir > REACH[stage - 1] or absf(offset.y) > 25.0:
+		if absf(offset.y) > height or (absf(offset.x) > reach if radial else (offset.x * direction < -5.0 or offset.x * direction > reach)):
 			continue
 		var query := PhysicsRayQueryParameters2D.create(player.global_position, target.global_position, 1, [player.get_rid()])
 		if not player.get_world_2d().direct_space_state.intersect_ray(query).is_empty():
 			continue
-		if target.receive_hit(DAMAGE[stage - 1], attack_dir, 85.0 + stage * 22.0):
-			hitstop = 0.045 if stage < 3 else 0.07
+		if target.receive_hit(damage, (signf(offset.x) if offset.x != 0 else direction) if radial else direction, force):
+			hit = true
+	return hit
 
 func receive_damage(amount: int) -> bool:
 	if amount <= 0 or dash_left > 0.0 or hurt_left > 0.0 or hp <= 0:
@@ -92,6 +139,8 @@ func receive_damage(amount: int) -> bool:
 	return true
 
 func reset() -> void:
+	skill_cooldown = 0.0
+	skill_flash = 0.0
 	hp = 100
 	elapsed = 0.0
 	struck = false

@@ -17,6 +17,8 @@ var touch_right := false
 var touch_jump := false
 var touch_attack := false
 var touch_dash := false
+var touch_skill := false
+var _skill_held := false
 var _attack_held := false
 var _dash_held := false
 var combat = Combat.new(self)
@@ -49,7 +51,9 @@ func _physics_process(delta: float) -> void:
 		_facing = signf(axis)
 	var attack_held := Input.is_action_pressed("attack") or touch_attack
 	var dash_held := Input.is_action_pressed("dash") or touch_dash
-	var frozen: bool = combat.tick(delta, attack_held and not _attack_held, dash_held and not _dash_held, axis, _facing)
+	var skill_held := Input.is_action_pressed("skill") or touch_skill
+	var frozen: bool = combat.tick(delta, attack_held and not _attack_held, dash_held and not _dash_held, axis, _facing, skill_held and not _skill_held)
+	_skill_held = skill_held
 	_attack_held = attack_held
 	_dash_held = dash_held
 	if frozen:
@@ -107,7 +111,7 @@ func _art_texture() -> Texture2D:
 	if combat.hurt_left > 0.40:
 		return HURT
 	if combat.stage > 0:
-		var duration: float = Combat.DURATIONS[combat.stage - 1]
+		var duration: float = combat.attack_duration(combat.stage - 1)
 		return ATTACK[clampi(int(combat.elapsed / duration * ATTACK.size()), 0, ATTACK.size() - 1)]
 	if combat.dash_left > 0.0:
 		return RUN[2]
@@ -129,12 +133,22 @@ func _draw() -> void:
 	draw_texture_rect(art, sprite_rect, false, tint)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(combat.attack_dir, 1))
 	if combat.stage > 0:
-		var progress: float = combat.elapsed / Combat.DURATIONS[combat.stage - 1]
+		var progress: float = combat.elapsed / combat.attack_duration(combat.stage - 1)
 		var swing := lerpf(-1.65, 1.45, progress)
-		var radius: float = Combat.REACH[combat.stage - 1] - 4.0
-		draw_arc(Vector2(9, 0), radius, swing - 0.85, swing + 0.30, 16, Color(0.95, 0.65, 0.34, 0.48), 7.0, true)
+		var radius: float = combat.attack_reach(combat.stage - 1) - 4.0
+		draw_arc(Vector2(9, 0), radius, swing - 0.85, swing + 0.30, 16, Color(0.40, 0.88, 0.98, 0.6) if combat.weapon == "rapier" else (Color(0.95, 0.25, 0.35, 0.68) if combat.weapon == "cleaver" else Color(0.95, 0.65, 0.34, 0.48)), 7.0, true)
 		draw_arc(Vector2(9, 0), radius, swing - 0.65, swing + 0.20, 16, Color("#ffecd0"), 2.0, true)
 	draw_set_transform(Vector2.ZERO)
+	if combat.skill_flash > 0.0:
+		var alpha: float = combat.skill_flash / 0.26
+		if combat.skill == "nova":
+			draw_arc(Vector2.ZERO, 86, 0, TAU, 40, Color(0.72, 0.62, 1.0, alpha), 5.0, true)
+			draw_arc(Vector2.ZERO, 68, 0, TAU, 32, Color(0.92, 0.85, 1.0, alpha * 0.7), 2.0, true)
+		else:
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2(combat.skill_dir, 1))
+			draw_colored_polygon(PackedVector2Array([Vector2(0, -12), Vector2(130, 0), Vector2(0, 12), Vector2(32, 0)]), Color(1.0, 0.48, 0.15, alpha))
+			draw_line(Vector2(0, 0), Vector2(125, 0), Color(1.0, 0.9, 0.58, alpha), 3.0)
+			draw_set_transform(Vector2.ZERO)
 
 func receive_damage(amount: int) -> bool:
 	if defeated or run_locked:
@@ -158,11 +172,13 @@ func reset_for_run(spawn: Vector2) -> void:
 	_facing = 1.0
 	_attack_held = Input.is_action_pressed("attack")
 	_dash_held = Input.is_action_pressed("dash")
+	_skill_held = Input.is_action_pressed("skill")
 	_jump_held = Input.is_action_pressed("jump")
 	touch_left = false
 	touch_right = false
 	touch_jump = false
 	touch_attack = false
 	touch_dash = false
+	touch_skill = false
 
 

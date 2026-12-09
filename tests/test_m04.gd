@@ -42,6 +42,7 @@ func _run() -> void:
 	check(layouts.size() > 8, "seeds produce varied room plans")
 	var world = load("res://main.tscn").instantiate()
 	world.seed_override = 12345
+	world.upgrades_enabled = false # Isolate the original route-only fixture.
 	root.add_child(world)
 	await frames(10)
 	var p = world.player
