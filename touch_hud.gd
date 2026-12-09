@@ -11,33 +11,61 @@ var world: Node2D
 var fingers: Dictionary = {}
 var mouse_down := false
 var mouse_pos := Vector2.ZERO
-const RADIUS := 24.0
+const RADIUS := 32.0
+const HIT_RADIUS := 37.0
+var active_buttons: Array[bool] = [false, false, false, false, false, false]
+var fps_label: Label
+var fps_timer := 0.0
+var display_signature: Array = []
 
 func _ready() -> void:
 	zh_font = ChineseFont.create_font()
 	zh_font.fallbacks = [MetaFont.create_font()]
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	resized.connect(queue_redraw)
+	fps_label = Label.new()
+	fps_label.name = "FPS"
+	fps_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fps_label.add_theme_font_size_override("font_size", 9)
+	fps_label.add_theme_color_override("font_color", Color("#b2a2b6"))
+	add_child(fps_label)
+	fps_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	fps_label.position = Vector2(size.x - 72, 42)
+	fps_label.text = "FPS --"
+	resized.connect(func(): fps_label.position = Vector2(size.x - 72, 42))
 
-var displayed_hp := -1
-var displayed_count := -1
-var displayed_state := ""
-
-func _process(_dt: float) -> void:
-	if is_instance_valid(world) and is_instance_valid(world.boss):
-		queue_redraw()
-	if is_instance_valid(player) and player.combat.skill != "":
-		queue_redraw()
-	if is_instance_valid(player) and displayed_hp != player.combat.hp:
-		displayed_hp = player.combat.hp
-		queue_redraw()
-	if is_instance_valid(world) and (displayed_count != world.alive_count or displayed_state != world.run_state):
-		displayed_count = world.alive_count
-		displayed_state = world.run_state
+func _process(dt: float) -> void:
+	fps_timer += dt
+	if fps_timer >= 0.5:
+		fps_timer = 0.0
+		fps_label.text = "FPS %d" % Engine.get_frames_per_second()
+	if not is_instance_valid(world) or not is_instance_valid(player):
+		return
+	var combat = player.combat
+	var boss_hp := -1
+	var boss_phase := -1
+	if is_instance_valid(world.boss):
+		boss_hp = world.boss.hp
+		boss_phase = world.boss.phase
+	# Redraw only when visible values change; the cooldown is displayed in tenths.
+	var signature: Array = [combat.hp, combat.max_hp, combat.weapon, combat.skill, ceili(combat.skill_cooldown * 10.0), combat.relics.hash(), world.alive_count, world.run_state, world.room_depth, world.embers, boss_hp, boss_phase, world.meta_open]
+	if signature != display_signature:
+		display_signature = signature
 		queue_redraw()
 
 func centers() -> Array[Vector2]:
-	return [Vector2(42, size.y - 39), Vector2(98, size.y - 39), Vector2(size.x - 44, size.y - 39), Vector2(size.x - 105, size.y - 39), Vector2(size.x - 44, size.y - 104), Vector2(size.x - 105, size.y - 104)]
+	return [Vector2(44, size.y - 43), Vector2(122, size.y - 43), Vector2(size.x - 44, size.y - 43), Vector2(size.x - 122, size.y - 43), Vector2(size.x - 44, size.y - 121), Vector2(size.x - 122, size.y - 121)]
+
+func button_at(point: Vector2) -> int:
+	var closest := -1
+	var best := HIT_RADIUS * HIT_RADIUS
+	var c := centers()
+	for i in range(c.size()):
+		var d := point.distance_squared_to(c[i])
+		if d <= best:
+			best = d
+			closest = i
+	return closest
 
 func retry_rect() -> Rect2:
 	return Rect2(size * 0.5 + Vector2(-82, 30), Vector2(164, 40))
@@ -55,6 +83,8 @@ func reset_controls() -> void:
 	fingers.clear()
 	mouse_down = false
 	_update_controls()
+	if is_instance_valid(player):
+		player.clear_touch_edges()
 
 func route_rect(index: int) -> Rect2:
 	return Rect2(size * 0.5 + Vector2(-245 + index * 252, -35), Vector2(238, 132))
@@ -124,29 +154,31 @@ func _input(event: InputEvent) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
-		fingers.clear()
-		mouse_down = false
-		_update_controls()
+		reset_controls()
 
 func _update_controls() -> void:
 	if not is_instance_valid(player):
 		return
-	var active := [false, false, false, false, false, false]
+	var active: Array[bool] = [false, false, false, false, false, false]
 	var points := fingers.values()
 	if mouse_down:
 		points.append(mouse_pos)
-	var c := centers()
 	for point in points:
-		for i in range(6):
-			if point.distance_to(c[i]) <= RADIUS + 4.0:
-				active[i] = true
+		var index := button_at(point)
+		if index >= 0:
+			active[index] = true
+	for i in range(2, 6):
+		if active[i] and not active_buttons[i]:
+			player.latch_touch(i)
 	player.touch_left = active[0]
 	player.touch_right = active[1]
 	player.touch_jump = active[2]
 	player.touch_attack = active[3]
 	player.touch_dash = active[4]
 	player.touch_skill = active[5]
-	queue_redraw()
+	if active != active_buttons:
+		active_buttons = active
+		queue_redraw()
 
 func _draw() -> void:
 	var font := zh_font
@@ -187,8 +219,8 @@ func _draw() -> void:
 			relic_text += "%s ×%d  " % [Upgrades.ITEMS[item]["name"], player.combat.relics[item]]
 		draw_string(font, Vector2(15, 86), relic_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#b8d5b0"))
 	for i in range(6):
-		draw_circle(c[i], RADIUS, Color(0.2, 0.19, 0.25, 0.88 if active[i] else 0.56))
-		draw_arc(c[i], RADIUS, 0, TAU, 32, Color("#9b93a2"), 1.0, true)
+		draw_circle(c[i], RADIUS, Color(0.34 if active[i] else 0.16, 0.24 if active[i] else 0.15, 0.31 if active[i] else 0.22, 0.94 if active[i] else 0.68))
+		draw_arc(c[i], RADIUS, 0, TAU, 32, Color("#ffd293") if active[i] else Color("#bca8b8"), 2.0 if active[i] else 1.4, true)
 		if i >= 2:
 			var label: String = ["跳躍", "攻擊", "衝刺", "技能"][i - 2]
 			var color := Color("#e6c6ac")
@@ -201,12 +233,12 @@ func _draw() -> void:
 					draw_arc(c[i], RADIUS - 3, -PI / 2, -PI / 2 + TAU * (1.0 - player.combat.skill_cooldown / player.combat.skill_interval()), 32, Color("#c9a6fa"), 2.5, true)
 				else:
 					color = Color("#c9a6fa")
-			draw_string(font, c[i] + Vector2(-19, 4), label, HORIZONTAL_ALIGNMENT_CENTER, 38, 12, color)
+			draw_string(font, c[i] + Vector2(-30, 5), label, HORIZONTAL_ALIGNMENT_CENTER, 60, 14, color)
 			continue
 		var dir: Vector2 = [Vector2.LEFT, Vector2.RIGHT, Vector2.UP][i]
-		var tip := c[i] + dir * 9.0
-		var back := c[i] - dir * 6.0
-		var side := dir.orthogonal() * 8.0
+		var tip := c[i] + dir * 12.0
+		var back := c[i] - dir * 8.0
+		var side := dir.orthogonal() * 10.0
 		draw_colored_polygon(PackedVector2Array([tip, back + side, back - side]), Color("#e6c6ac"))
 
 

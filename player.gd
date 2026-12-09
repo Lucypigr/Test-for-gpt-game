@@ -18,6 +18,21 @@ var touch_jump := false
 var touch_attack := false
 var touch_dash := false
 var touch_skill := false
+# Capture taps between physics ticks, including very quick mobile presses.
+var touch_edges := 0
+
+func latch_touch(index: int) -> void:
+	touch_edges |= 1 << index
+
+func clear_touch_edges() -> void:
+	touch_edges = 0
+
+func consume_touch(index: int) -> bool:
+	var bit := 1 << index
+	var pressed := (touch_edges & bit) != 0
+	touch_edges &= ~bit
+	return pressed
+
 var _skill_held := false
 var _attack_held := false
 var _dash_held := false
@@ -42,7 +57,7 @@ func _physics_process(delta: float) -> void:
 		defeated = true
 	if defeated or run_locked:
 		velocity = Vector2.ZERO
-		queue_redraw()
+		clear_touch_edges()
 		return
 	var axis := Input.get_axis("move_left", "move_right")
 	if touch_left or touch_right:
@@ -52,22 +67,24 @@ func _physics_process(delta: float) -> void:
 	var attack_held := Input.is_action_pressed("attack") or touch_attack
 	var dash_held := Input.is_action_pressed("dash") or touch_dash
 	var skill_held := Input.is_action_pressed("skill") or touch_skill
-	var frozen: bool = combat.tick(delta, attack_held and not _attack_held, dash_held and not _dash_held, axis, _facing, skill_held and not _skill_held)
+	var attack_tap := consume_touch(3)
+	var dash_tap := consume_touch(4)
+	var skill_tap := consume_touch(5)
+	var frozen: bool = combat.tick(delta, attack_tap or (attack_held and not _attack_held), dash_tap or (dash_held and not _dash_held), axis, _facing, skill_tap or (skill_held and not _skill_held))
 	_skill_held = skill_held
 	_attack_held = attack_held
 	_dash_held = dash_held
 	if frozen:
-		queue_redraw()
 		return
 	if combat.dash_left > 0.0:
 		_facing = combat.dash_dir
 		velocity = Vector2(combat.dash_dir * Combat.DASH_SPEED, 0.0)
 		_buffer = 0.0
 		move_and_slide()
-		queue_redraw()
 		return
 	var jump_held := Input.is_action_pressed("jump") or touch_jump
-	if jump_held and not _jump_held:
+	var jump_tap := consume_touch(2)
+	if jump_tap or (jump_held and not _jump_held):
 		_buffer = BUFFER
 	else:
 		_buffer = maxf(0.0, _buffer - delta)
@@ -81,7 +98,7 @@ func _physics_process(delta: float) -> void:
 		velocity.y = JUMP_SPEED
 		_buffer = 0.0
 		_coyote = 0.0
-	if not jump_held and velocity.y < -125.0:
+	if not jump_held and not jump_tap and velocity.y < -125.0:
 		velocity.y = -125.0
 	velocity.x = move_toward(velocity.x, axis * SPEED, (ACCEL if absf(axis) > 0.0 else DECEL) * delta)
 	if absf(axis) > 0.0:
@@ -91,7 +108,6 @@ func _physics_process(delta: float) -> void:
 	if global_position.y > 440.0:
 		global_position = Vector2(96, 270)
 		velocity = Vector2.ZERO
-	queue_redraw()
 
 const Art := preload("res://sprite_anim.gd")
 const IDLE := preload("res://assets/luizmelo-fantasy/hero/idle.png")
@@ -176,6 +192,7 @@ func reset_for_run(spawn: Vector2) -> void:
 	defeated = false
 	death_art_time = 0.0
 	art_time = 0.0
+	clear_touch_edges()
 	run_locked = false
 	combat.reset()
 	_coyote = 0.0
