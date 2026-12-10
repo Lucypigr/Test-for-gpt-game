@@ -12,6 +12,7 @@ var effect_left := 0.0
 var rune_positions: Array[float] = []
 
 func _ready() -> void:
+	element_resistant = true
 	visual_type = "mage"
 	super._ready()
 

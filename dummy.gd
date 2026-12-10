@@ -21,6 +21,36 @@ var freeze := 0.0
 var art_time := 0.0
 var death_time := 0.0
 var impact_direction := 1.0
+const ElementStatus := preload("res://element_status.gd")
+var elements := ElementStatus.new()
+var element_resistant := false
+
+func apply_element(kind: String, rank: int, relic_count: int) -> void:
+	if hp > 0:
+		elements.apply(kind, rank, relic_count)
+
+func element_melee_multiplier() -> float:
+	return elements.melee_multiplier()
+
+func element_move_scale() -> float:
+	return elements.movement_scale(element_resistant)
+
+func _tick_elements(dt: float) -> void:
+	if hp <= 0 or (is_instance_valid(target) and (target.defeated or target.run_locked)):
+		elements.clear()
+		return
+	var damage := elements.tick(dt)
+	if damage <= 0:
+		return
+	# Damage-over-time never interrupts an enemy. Bosses still transition phases;
+	# a lethal tick uses the normal death path (including projectile cleanup).
+	if damage >= hp or element_resistant:
+		receive_hit(damage, impact_direction, 0.0)
+	else:
+		hp -= damage
+	if hp <= 0:
+		elements.clear()
+
 
 func _ready() -> void:
 	max_hp = hp
@@ -127,6 +157,7 @@ func _think(dt: float) -> float:
 
 func _physics_process(dt: float) -> void:
 	art_time += dt
+	_tick_elements(dt)
 	swing_left = maxf(0.0, swing_left - dt)
 	if hp <= 0:
 		death_time += dt
@@ -137,7 +168,7 @@ func _physics_process(dt: float) -> void:
 	if freeze <= 0.0:
 		if not is_on_floor():
 			velocity.y = minf(velocity.y + 1050.0 * dt, 540.0)
-		var desired := _think(dt) if ai_enabled else 0.0
+		var desired := (_think(dt) * element_move_scale()) if ai_enabled else 0.0
 		if visual_type == "goblin" and state == State.WINDUP and state_left < 0.10:
 			velocity.x = desired
 		else:
@@ -176,6 +207,8 @@ func _draw_body(tint: Color = Color.WHITE) -> void:
 	Art.draw_frame(self, sample[0], sample[1], facing, Vector2(75, 101), scale, tint)
 
 func _draw_hit_sparks() -> void:
+	if hp > 0:
+		elements.draw_status(self, art_time)
 	if flash <= 0.0 or hp <= 0:
 		return
 	var t := 1.0 - clampf(flash / 0.16, 0.0, 1.0)

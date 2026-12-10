@@ -8,6 +8,14 @@ const DASH_TIME := 0.16
 const DASH_COOLDOWN := 0.42
 const DASH_SPEED := 460.0
 const VFX := preload("res://skill_vfx.gd")
+const ElementVFX := preload("res://element_vfx.gd")
+const SKILL_PROFILES := {
+	"flame": {"damage": 42, "cooldown": 5.0, "reach": 130.0, "radial": false, "element": ""},
+	"nova": {"damage": 32, "cooldown": 4.0, "reach": 86.0, "radial": true, "element": ""},
+	"frost": {"damage": 26, "cooldown": 4.8, "reach": 96.0, "radial": true, "element": "chill"},
+	"thunder": {"damage": 31, "cooldown": 4.5, "reach": 155.0, "radial": false, "element": "shock"},
+	"brand": {"damage": 28, "cooldown": 5.0, "reach": 112.0, "radial": false, "element": "burn"}
+}
 const WEAPON_PROFILES := {
 	"spear": {"duration": [0.28, 0.28, 0.42], "windup": [0.30, 0.30, 0.36], "reach": [67.0, 74.0, 102.0], "damage": [10, 13, 29]},
 	"scythe": {"duration": [0.32, 0.35, 0.48], "windup": [0.30, 0.32, 0.36], "reach": [55.0, 61.0, 76.0], "damage": [17, 20, 32]}
@@ -70,10 +78,10 @@ func clear_heal_bonus() -> int:
 	return 10 * int(relics.get("heart", 0))
 
 func skill_interval() -> float:
-	return (5.0 if skill == "flame" else 4.0) * pow(0.8, int(relics.get("spirit", 0)))
+	return float(SKILL_PROFILES.get(skill, SKILL_PROFILES["nova"]).cooldown) * pow(0.8, int(relics.get("spirit", 0)))
 
 func skill_damage() -> int:
-	return roundi((42.0 if skill == "flame" else 32.0) * (1.0 + 0.25 * (skill_rank - 1)))
+	return roundi(float(SKILL_PROFILES.get(skill, SKILL_PROFILES["nova"]).damage) * (1.0 + 0.25 * (skill_rank - 1)))
 
 func equip_weapon(item: String) -> void:
 	if weapon == item:
@@ -124,15 +132,16 @@ func tick(dt: float, attack: bool, dash: bool, axis: float, facing: float, cast:
 		queued = false
 	if dash_left > 0.0:
 		return false
-	if cast and skill != "" and skill_cooldown <= 0.0:
+	if cast and SKILL_PROFILES.has(skill) and skill_cooldown <= 0.0:
 		stage = 0
 		queued = false
 		skill_dir = facing
 		skill_cooldown = skill_interval()
-		skill_flash = VFX.DURATION
+		skill_flash = ElementVFX.DURATION if ElementVFX.supports(skill) else VFX.DURATION
 		skill_origin = player.global_position
 		skill_effect = skill
-		_hit_targets(130.0 if skill == "flame" else 86.0, skill_damage(), facing, skill == "nova", 36.0, 130.0)
+		var profile: Dictionary = SKILL_PROFILES[skill]
+		_hit_targets(profile.reach, skill_damage(), facing, profile.radial, 36.0, 130.0, profile.element)
 		return false
 	if attack:
 		if stage == 0:
@@ -161,11 +170,11 @@ func _begin(next: int, facing: float) -> void:
 
 func _strike() -> void:
 	var height := 22.0 if weapon == "spear" else 25.0
-	if _hit_targets(attack_reach(stage - 1), attack_damage(stage - 1), attack_dir, attack_radial(stage - 1), height, 85.0 + stage * 22.0):
+	if _hit_targets(attack_reach(stage - 1), attack_damage(stage - 1), attack_dir, attack_radial(stage - 1), height, 85.0 + stage * 22.0, "", true):
 		hitstop = 0.045 if stage < 3 else 0.07
 		skill_cooldown = maxf(0.0, skill_cooldown - 0.3 * int(relics.get("echo", 0)))
 
-func _hit_targets(reach: float, damage: int, direction: float, radial: bool, height: float, force: float) -> bool:
+func _hit_targets(reach: float, damage: int, direction: float, radial: bool, height: float, force: float, element: String = "", melee: bool = false) -> bool:
 	var hit := false
 	for target in player.get_tree().get_nodes_in_group("damageable"):
 		if not is_instance_valid(target) or not target.has_method("receive_hit"):
@@ -176,8 +185,13 @@ func _hit_targets(reach: float, damage: int, direction: float, radial: bool, hei
 		var query := PhysicsRayQueryParameters2D.create(player.global_position, target.global_position, 1, [player.get_rid()])
 		if not player.get_world_2d().direct_space_state.intersect_ray(query).is_empty():
 			continue
-		if target.receive_hit(damage, (signf(offset.x) if offset.x != 0 else direction) if radial else direction, force):
+		var dealt := damage
+		if melee and target.has_method("element_melee_multiplier"):
+			dealt = roundi(damage * target.element_melee_multiplier())
+		if target.receive_hit(dealt, (signf(offset.x) if offset.x != 0 else direction) if radial else direction, force):
 			hit = true
+			if element != "" and target.has_method("apply_element"):
+				target.apply_element(element, skill_rank, int(relics.get("element", 0)))
 	return hit
 
 func receive_damage(amount: int) -> bool:

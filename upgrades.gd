@@ -8,13 +8,17 @@ const ITEMS := {
 	"scythe": {"name": "幽冥戰鐮", "kind": "WEAPON", "desc": "大範圍斬擊|第 3 擊：雙向旋斬|距離 76"},
 	"flame": {"name": "灰燼波", "kind": "SKILL", "desc": "向前釋放火焰|傷害 42／距離 130|冷卻 5 秒"},
 	"nova": {"name": "幽冥爆發", "kind": "SKILL", "desc": "雙向範圍爆發|傷害 32／距離 86|冷卻 4 秒"},
+	"frost": {"name": "寒霜爆發", "kind": "SKILL", "desc": "雙向傷害 26／距離 96|減速 45%／首領 20%|持續 2.4 秒／冷卻 4.8 秒"},
+	"thunder": {"name": "雷光之矛", "kind": "SKILL", "desc": "直線傷害 31／距離 155|標記 3 秒／近戰 +25%|冷卻 4.5 秒"},
+	"brand": {"name": "焚燼之印", "kind": "SKILL", "desc": "向前傷害 28／距離 112|灼燒 3 次，每次 6|冷卻 5 秒"},
 	"fang": {"name": "灰燼之牙", "kind": "RELIC", "desc": "近戰傷害 +20%|可重複疊加|本輪持續生效"},
 	"feather": {"name": "幽魂之羽", "kind": "RELIC", "desc": "衝刺冷卻減少 20%|可重複疊加|本輪持續生效"},
 	"heart": {"name": "空洞之心", "kind": "RELIC", "desc": "清除房間額外回血 10|可重複疊加|本輪持續生效"},
 	"edge": {"name": "灰燼之刃", "kind": "RELIC", "desc": "連擊第 3 擊傷害 +40%|可重複疊加|本輪持續生效"},
 	"spirit": {"name": "幽魂之心", "kind": "RELIC", "desc": "技能冷卻減少 20%|可重複疊加|本輪持續生效"},
 	"ward": {"name": "墓穴之心", "kind": "RELIC", "desc": "受到傷害減少 15%|可重複疊加|本輪持續生效"},
-	"echo": {"name": "灰燼之羽", "kind": "RELIC", "desc": "近戰命中時|技能冷卻減少 0.3 秒|可重複疊加"}
+	"echo": {"name": "灰燼之羽", "kind": "RELIC", "desc": "近戰命中時|技能冷卻減少 0.3 秒|可重複疊加"},
+	"element": {"name": "元素之心", "kind": "RELIC", "desc": "元素狀態延長 1 秒|灼燒傷害多 1 次|可重複疊加"}
 }
 
 var rng := RandomNumberGenerator.new()
@@ -29,7 +33,7 @@ func offer(weapon: String, skill: String, weapon_rank: int = 1, skill_rank: int 
 		weapons = [weapon]
 	else:
 		weapons.erase(weapon)
-	var skills: Array[String] = ["flame", "nova"]
+	var skills: Array[String] = ["flame", "nova", "frost", "thunder", "brand"]
 	if skill != "" and skill_rank < 3:
 		skills = [skill]
 	else:
@@ -37,6 +41,8 @@ func offer(weapon: String, skill: String, weapon_rank: int = 1, skill_rank: int 
 	var relics: Array[String] = ["fang", "feather", "heart", "edge", "ward"]
 	if skill != "":
 		relics.append_array(["spirit", "echo"])
+	if skill in ["frost", "thunder", "brand"]:
+		relics.append("element")
 	return [weapons[rng.randi_range(0, weapons.size() - 1)], skills[rng.randi_range(0, skills.size() - 1)], relics[rng.randi_range(0, relics.size() - 1)]]
 
 static func reward_description(item: String, combat) -> String:

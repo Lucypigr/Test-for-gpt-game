@@ -12,6 +12,10 @@ const SLASH_REACH := 62.0
 const SLAM_REACH := 115.0
 const CHARGE_SPEED := 310.0
 
+func _ready() -> void:
+	element_resistant = true
+	super._ready()
+
 func receive_hit(amount: int, direction: float, _strength: float) -> bool:
 	if hp <= 0 or amount <= 0:
 		return false
@@ -101,6 +105,9 @@ func _think(dt: float) -> float:
 		return 0.0
 	state = State.CHASE
 	return facing * (84.0 if phase == 2 else 64.0)
+
+func element_move_scale() -> float:
+	return 1.0 if charging_left > 0.0 else super.element_move_scale()
 
 func _physics_process(dt: float) -> void:
 	# Charge reaches its advertised speed instead of inheriting gradual knockback acceleration.

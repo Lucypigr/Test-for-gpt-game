@@ -2,6 +2,7 @@ extends CharacterBody2D
 
 const Combat := preload("res://combat.gd")
 const VFX := preload("res://skill_vfx.gd")
+const ElementVFX := preload("res://element_vfx.gd")
 const WeaponArt := preload("res://weapon_art.gd")
 
 const SPEED := 155.0
@@ -183,7 +184,10 @@ func _draw() -> void:
 		draw_arc(Vector2(9, 0), radius, swing - 0.65, swing + 0.20, 16, Color("#ffecd0"), 2.0, true)
 	draw_set_transform(Vector2.ZERO)
 	if combat.skill_flash > 0.0:
-		VFX.draw_effect(self, combat.skill_effect, combat.skill_flash, to_local(combat.skill_origin), combat.skill_dir)
+		if ElementVFX.supports(combat.skill_effect):
+			ElementVFX.draw_effect(self, combat.skill_effect, combat.skill_flash, to_local(combat.skill_origin), combat.skill_dir)
+		else:
+			VFX.draw_effect(self, combat.skill_effect, combat.skill_flash, to_local(combat.skill_origin), combat.skill_dir)
 
 func receive_damage(amount: int) -> bool:
 	if defeated or run_locked:

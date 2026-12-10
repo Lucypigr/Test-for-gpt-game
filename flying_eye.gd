@@ -85,6 +85,7 @@ func _flight_velocity(dt: float) -> Vector2:
 
 func _physics_process(dt: float) -> void:
 	art_time += dt
+	_tick_elements(dt)
 	if hp <= 0:
 		death_time += dt
 		if death_time < 0.45:
@@ -97,6 +98,8 @@ func _physics_process(dt: float) -> void:
 	freeze = maxf(0.0, freeze - dt)
 	if freeze <= 0.0:
 		var desired := _flight_velocity(dt) if ai_enabled else Vector2.ZERO
+		if dive_left <= 0:
+			desired *= element_move_scale()
 		velocity = desired if dive_left > 0 else velocity.move_toward(desired, 600 * dt)
 		move_and_slide()
 		if dive_left > 0:
