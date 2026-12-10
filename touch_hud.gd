@@ -1,5 +1,7 @@
 extends Control
 
+const GearRoll := preload("res://gear_roll.gd")
+const GearFont := preload("res://gear_font.gd")
 const Upgrades := preload("res://upgrades.gd")
 const ChineseFont := preload("res://ui_font_zh.gd")
 const MetaFont := preload("res://meta_font.gd")
@@ -25,7 +27,7 @@ var display_signature: Array = []
 
 func _ready() -> void:
 	zh_font = ChineseFont.create_font()
-	zh_font.fallbacks = [MetaFont.create_font(), BuildFont.create_font(), ChapterFont.create_font(), WeaponFont.create_font(), ElementFont.create_font(), SideFont.create_font()]
+	zh_font.fallbacks = [MetaFont.create_font(), BuildFont.create_font(), ChapterFont.create_font(), WeaponFont.create_font(), ElementFont.create_font(), SideFont.create_font(), GearFont.create_font()]
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	resized.connect(queue_redraw)
 	fps_label = Label.new()
@@ -53,7 +55,7 @@ func _process(dt: float) -> void:
 		boss_hp = world.boss.hp
 		boss_phase = world.boss.phase
 	# Redraw only when visible values change; the cooldown is displayed in tenths.
-	var signature: Array = [combat.hp, combat.max_hp, combat.weapon, combat.skill, combat.weapon_rank, combat.skill_rank, ceili(combat.skill_cooldown * 10.0), combat.relics.hash(), world.alive_count, world.run_state, world.chapter, world.room_depth, world.embers, world.gold, world.side_available, boss_hp, boss_phase, world.meta_open]
+	var signature: Array = [combat.hp, combat.max_hp, combat.weapon, combat.skill, combat.weapon_rank, combat.skill_rank, ceili(combat.skill_cooldown * 10.0), combat.relics.hash(), combat.weapon_roll.hash(), combat.skill_roll.hash(), world.alive_count, world.run_state, world.chapter, world.room_depth, world.embers, world.gold, world.side_available, boss_hp, boss_phase, world.meta_open]
 	if signature != display_signature:
 		display_signature = signature
 		queue_redraw()
@@ -109,7 +111,7 @@ func side_exit_rect() -> Rect2:
 	return Rect2(size * 0.5 + Vector2(-100, 114), Vector2(200, 42))
 
 func reward_rect(index: int) -> Rect2:
-	return Rect2(size * 0.5 + Vector2(-279 + index * 186, -57), Vector2(174, 154))
+	return Rect2(size * 0.5 + Vector2(-279 + index * 186, -63), Vector2(174, 220))
 
 func _input(event: InputEvent) -> void:
 	if is_instance_valid(world) and world.run_state != "active":
@@ -235,7 +237,7 @@ func _draw() -> void:
 			draw_arc(marker, 5.0, 0, TAU, 12, Color("#b99379"), 1.0)
 	if is_instance_valid(world) and is_instance_valid(world.boss) and world.run_state == "active":
 		var boss = world.boss
-		var bar := Rect2(size.x * 0.5 - 105, 105, 210, 7)
+		var bar := Rect2(size.x * 0.5 - 105, 120, 210, 7)
 		var accent := Color("#f17b76") if boss.phase == 2 else Color("#c9a2ba")
 		draw_string(font, bar.position + Vector2(0, -5), ("%s  ／  第 %d 階段" % ["封印祭司" if world.chapter == 2 else "墓穴守衛", boss.phase]), HORIZONTAL_ALIGNMENT_CENTER, bar.size.x, 11, accent)
 		draw_rect(bar, Color("#2e202d"))
@@ -253,11 +255,16 @@ func _draw() -> void:
 			weapon_name += " +%d" % (player.combat.weapon_rank - 1)
 		if player.combat.skill_rank > 1:
 			skill_name += " +%d" % (player.combat.skill_rank - 1)
-		draw_string(font, Vector2(15, 73), "%s  |  %s" % [weapon_name, skill_name], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#e6c6ac"))
+		var wr: Dictionary = player.combat.weapon_roll
+		var sr: Dictionary = player.combat.skill_roll
+		draw_string(font, Vector2(15, 73), "%s %s" % [GearRoll.NAMES[wr.grade], weapon_name], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, GearRoll.COLORS[wr.grade])
+		draw_string(font, Vector2(174, 73), "%s %s" % [GearRoll.NAMES[sr.grade], skill_name], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, GearRoll.COLORS[sr.grade])
+		draw_string(font, Vector2(15, 86), GearRoll.summary(wr), HORIZONTAL_ALIGNMENT_LEFT, -1, 9, GearRoll.COLORS[wr.grade])
+		draw_string(font, Vector2(174, 86), GearRoll.summary(sr), HORIZONTAL_ALIGNMENT_LEFT, -1, 9, GearRoll.COLORS[sr.grade])
 		var relic_text := ""
 		for item in player.combat.relics:
 			relic_text += "%s ×%d  " % [Upgrades.ITEMS[item]["name"], player.combat.relics[item]]
-		draw_string(font, Vector2(15, 86), relic_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#b8d5b0"))
+		draw_string(font, Vector2(15, 99), relic_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#b8d5b0"))
 	for i in range(6):
 		draw_circle(c[i], RADIUS, Color(0.34 if active[i] else 0.16, 0.24 if active[i] else 0.15, 0.31 if active[i] else 0.22, 0.94 if active[i] else 0.68))
 		draw_arc(c[i], RADIUS, 0, TAU, 32, Color("#ffd293") if active[i] else Color("#bca8b8"), 2.0 if active[i] else 1.4, true)
@@ -289,22 +296,33 @@ func _draw() -> void:
 			_draw_meta(font)
 			return
 		if world.run_state == "reward":
-			draw_string(font, center + Vector2(-280, -110), "選擇強化", HORIZONTAL_ALIGNMENT_CENTER, 560, 25, Color("#ffd293"))
-			draw_string(font, center + Vector2(-280, -83), "選擇一項獎勵，再前往下一個房間", HORIZONTAL_ALIGNMENT_CENTER, 560, 12, Color("#e6c6ac"))
+			draw_string(font, center + Vector2(-280, -120), "選擇強化", HORIZONTAL_ALIGNMENT_CENTER, 560, 25, Color("#ffd293"))
+			draw_string(font, center + Vector2(-280, -96), "選擇一項獎勵，再前往下一個房間", HORIZONTAL_ALIGNMENT_CENTER, 560, 12, Color("#e6c6ac"))
+			var wr: Dictionary = player.combat.weapon_roll
+			var sr: Dictionary = player.combat.skill_roll
+			draw_string(font, center + Vector2(-280, -75), "武器：%s %s   |   技能：%s %s" % [GearRoll.NAMES[wr.grade], GearRoll.summary(wr), GearRoll.NAMES[sr.grade] if player.combat.skill != "" else "尚無技能", GearRoll.summary(sr)], HORIZONTAL_ALIGNMENT_CENTER, 560, 10, Color("#b2a2b6"))
 			for i in range(world.reward_options.size()):
 				var item: Dictionary = Upgrades.ITEMS[world.reward_options[i]]
 				var rect := reward_rect(i)
-				var accent: Color = [Color("#edb984"), Color("#c9a6fa"), Color("#b8d5b0")][i]
+				var data: Dictionary = world.reward_rolls[i] if i < world.reward_rolls.size() else {}
+				var accent: Color = GearRoll.COLORS[data.grade] if not data.is_empty() else Color("#b8d5b0")
 				draw_rect(rect, Color("#302537"))
 				draw_rect(rect, accent, false, 1.5)
-				draw_string(font, rect.position + Vector2(10, 22), "%d / %s" % [i + 1, {"WEAPON": "武器", "SKILL": "技能", "RELIC": "遺物"}[item.kind]], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, accent)
-				var symbol := rect.position + Vector2(rect.size.x * 0.5, 43)
-				draw_colored_polygon(PackedVector2Array([symbol + Vector2(0, -11), symbol + Vector2(9, 0), symbol + Vector2(0, 11), symbol + Vector2(-9, 0)]), accent)
-				draw_string(font, rect.position + Vector2(0, 72), item.name, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 15, Color("#fff0dc"))
+				draw_string(font, rect.position + Vector2(10, 21), "%d / %s" % [i + 1, {"WEAPON": "武器", "SKILL": "技能", "RELIC": "遺物"}[item.kind]], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, accent)
+				draw_string(font, rect.position + Vector2(0, 44), item.name, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 15, Color("#fff0dc"))
+				draw_string(font, rect.position + Vector2(0, 65), GearRoll.NAMES[data.grade] if not data.is_empty() else "遺物", HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 14, accent)
 				var lines: PackedStringArray = Upgrades.reward_description(world.reward_options[i], player.combat).split("|")
 				for line in range(lines.size()):
-					draw_string(font, rect.position + Vector2(0, 91 + line * 14), lines[line], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 10, Color("#e6c6ac"))
-				draw_string(font, rect.position + Vector2(0, 143), "點選／按 %d" % (i + 1), HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 10, accent)
+					draw_string(font, rect.position + Vector2(0, 86 + line * 14), lines[line], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 10, Color("#e6c6ac"))
+				draw_line(rect.position + Vector2(9, 120), rect.position + Vector2(rect.size.x - 9, 120), accent.darkened(0.45))
+				if not data.is_empty():
+					var previous: Dictionary = player.combat.weapon_roll if item.kind == "WEAPON" else player.combat.skill_roll
+					draw_string(font, rect.position + Vector2(0, 135), "替換詞綴" if previous.grade > 0 else "裝備詞綴", HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 10, accent)
+					if data.affixes.is_empty():
+						draw_string(font, rect.position + Vector2(0, 157), "無額外詞綴", HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 10, Color("#b2a2b6"))
+					for j in range(data.affixes.size()):
+						draw_string(font, rect.position + Vector2(0, 154 + j * 15), GearRoll.DETAILS[data.affixes[j]], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 10, accent)
+				draw_string(font, rect.position + Vector2(0, 207), "點選／按 %d" % (i + 1), HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 11, accent)
 			return
 		if world.run_state == "side":
 			_draw_side(font)

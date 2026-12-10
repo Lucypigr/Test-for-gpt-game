@@ -128,7 +128,7 @@ func _run() -> void:
 	await frames(3)
 	Input.action_release("attack")
 	await frames(9)
-	check(target.hp == 100 - damage and damage != 12, "weapon modifies actual melee hit and reach")
+	check(target.hp == 100 - damage and c.attack_reach(0) > 43.0, "weapon modifies actual melee hit and reach")
 	check(c.attack_duration(0) != 0.24, "weapon changes timing")
 	await clear_room(world)
 	var relic: String = world.reward_options[2]

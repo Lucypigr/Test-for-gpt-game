@@ -7,6 +7,7 @@ const REACH := [43.0, 48.0, 57.0]
 const DASH_TIME := 0.16
 const DASH_COOLDOWN := 0.42
 const DASH_SPEED := 460.0
+const GearRoll := preload("res://gear_roll.gd")
 const VFX := preload("res://skill_vfx.gd")
 const ElementVFX := preload("res://element_vfx.gd")
 const SKILL_PROFILES := {
@@ -41,6 +42,8 @@ var skill := ""
 var weapon_rank := 1
 var skill_rank := 1
 var relics: Dictionary = {}
+var weapon_roll: Dictionary = {"grade": 0, "affixes": []}
+var skill_roll: Dictionary = {"grade": 0, "affixes": []}
 var skill_cooldown := 0.0
 var skill_flash := 0.0
 var skill_dir := 1.0
@@ -48,14 +51,12 @@ var skill_origin := Vector2.ZERO
 var skill_effect := ""
 
 func attack_duration(index: int) -> float:
-	if WEAPON_PROFILES.has(weapon):
-		return WEAPON_PROFILES[weapon].duration[index]
-	return float(DURATIONS[index]) * (0.72 if weapon == "rapier" else (1.42 if weapon == "cleaver" else 1.0))
+	var base := float(WEAPON_PROFILES[weapon].duration[index]) if WEAPON_PROFILES.has(weapon) else float(DURATIONS[index]) * (0.72 if weapon == "rapier" else (1.42 if weapon == "cleaver" else 1.0))
+	return base * (0.88 if "swift" in weapon_roll.affixes else 1.0)
 
 func attack_reach(index: int) -> float:
-	if WEAPON_PROFILES.has(weapon):
-		return WEAPON_PROFILES[weapon].reach[index]
-	return float(REACH[index]) + (16.0 if weapon == "rapier" else (8.0 if weapon == "cleaver" else 0.0))
+	var base := float(WEAPON_PROFILES[weapon].reach[index]) if WEAPON_PROFILES.has(weapon) else float(REACH[index]) + (16.0 if weapon == "rapier" else (8.0 if weapon == "cleaver" else 0.0))
+	return base * (1.15 if "reach" in weapon_roll.affixes else 1.0)
 
 func attack_windup_fraction(index: int) -> float:
 	if WEAPON_PROFILES.has(weapon):
@@ -69,7 +70,7 @@ func attack_damage(index: int) -> int:
 	var multiplier := 0.78 if weapon == "rapier" else (1.65 if weapon == "cleaver" else 1.0)
 	var finish := 1.0 + 0.4 * int(relics.get("edge", 0)) if index == 2 else 1.0
 	var base_damage := float(WEAPON_PROFILES[weapon].damage[index]) if WEAPON_PROFILES.has(weapon) else float(DAMAGE[index]) * multiplier
-	return maxi(1, roundi(base_damage * (1.0 + 0.2 * int(relics.get("fang", 0))) * (1.0 + 0.10 * permanent_damage_level) * (1.0 + 0.20 * (weapon_rank - 1)) * finish))
+	return maxi(1, roundi(base_damage * (1.0 + 0.2 * int(relics.get("fang", 0))) * (1.0 + 0.10 * permanent_damage_level) * (1.0 + 0.20 * (weapon_rank - 1)) * finish * (1.15 if "fierce" in weapon_roll.affixes else 1.0) * (1.25 if index == 2 and "finish" in weapon_roll.affixes else 1.0)))
 
 func dash_interval() -> float:
 	return DASH_COOLDOWN * pow(0.8, int(relics.get("feather", 0)))
@@ -78,30 +79,38 @@ func clear_heal_bonus() -> int:
 	return 10 * int(relics.get("heart", 0))
 
 func skill_interval() -> float:
-	return float(SKILL_PROFILES.get(skill, SKILL_PROFILES["nova"]).cooldown) * pow(0.8, int(relics.get("spirit", 0)))
+	return float(SKILL_PROFILES.get(skill, SKILL_PROFILES["nova"]).cooldown) * pow(0.8, int(relics.get("spirit", 0))) * (0.85 if "quick" in skill_roll.affixes else 1.0)
 
 func skill_damage() -> int:
-	return roundi(float(SKILL_PROFILES.get(skill, SKILL_PROFILES["nova"]).damage) * (1.0 + 0.25 * (skill_rank - 1)))
+	return roundi(float(SKILL_PROFILES.get(skill, SKILL_PROFILES["nova"]).damage) * (1.0 + 0.25 * (skill_rank - 1)) * (1.20 if "potent" in skill_roll.affixes else 1.0))
 
-func equip_weapon(item: String) -> void:
+func equip_weapon(item: String, data: Dictionary = {}) -> void:
 	if weapon == item:
 		weapon_rank = mini(3, weapon_rank + 1)
 	else:
 		weapon = item
 		weapon_rank = 1
+		weapon_roll = {"grade": 0, "affixes": []}
+	if GearRoll.valid(data, "WEAPON"):
+		weapon_roll = data.duplicate(true)
 
-func equip_skill(item: String) -> void:
+func equip_skill(item: String, data: Dictionary = {}) -> void:
 	if skill == item:
 		skill_rank = mini(3, skill_rank + 1)
 	else:
 		skill = item
 		skill_rank = 1
 		skill_cooldown = 0.0
+		skill_roll = {"grade": 0, "affixes": []}
+	if GearRoll.valid(data, "SKILL"):
+		skill_roll = data.duplicate(true)
 
 func reset_build() -> void:
 	weapon = "blade"
 	skill = ""
 	relics.clear()
+	weapon_roll = {"grade": 0, "affixes": []}
+	skill_roll = {"grade": 0, "affixes": []}
 	weapon_rank = 1
 	skill_rank = 1
 
@@ -172,7 +181,7 @@ func _strike() -> void:
 	var height := 22.0 if weapon == "spear" else 25.0
 	if _hit_targets(attack_reach(stage - 1), attack_damage(stage - 1), attack_dir, attack_radial(stage - 1), height, 85.0 + stage * 22.0, "", true):
 		hitstop = 0.045 if stage < 3 else 0.07
-		skill_cooldown = maxf(0.0, skill_cooldown - 0.3 * int(relics.get("echo", 0)))
+		skill_cooldown = maxf(0.0, skill_cooldown - 0.3 * int(relics.get("echo", 0)) - (0.5 if "resonance" in skill_roll.affixes else 0.0))
 
 func _hit_targets(reach: float, damage: int, direction: float, radial: bool, height: float, force: float, element: String = "", melee: bool = false) -> bool:
 	var hit := false
@@ -197,7 +206,7 @@ func _hit_targets(reach: float, damage: int, direction: float, radial: bool, hei
 func receive_damage(amount: int) -> bool:
 	if amount <= 0 or dash_left > 0.0 or hurt_left > 0.0 or hp <= 0:
 		return false
-	var reduced := maxi(1, roundi(amount * pow(0.85, int(relics.get("ward", 0)))))
+	var reduced := maxi(1, roundi(amount * pow(0.85, int(relics.get("ward", 0))) * (0.90 if skill_cooldown > 0.0 and "guard" in skill_roll.affixes else 1.0)))
 	hp = maxi(0, hp - reduced)
 	hurt_left = 0.55
 	return true

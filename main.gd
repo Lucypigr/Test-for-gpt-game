@@ -9,6 +9,7 @@ const TempleArt := preload("res://temple_art.gd")
 const Player := preload("res://player.gd")
 const TouchHUD := preload("res://touch_hud.gd")
 const Route := preload("res://room_route.gd")
+const GearRoll := preload("res://gear_roll.gd")
 const Upgrades := preload("res://upgrades.gd")
 const SideRooms := preload("res://side_rooms.gd")
 const Meta := preload("res://meta_progress.gd")
@@ -33,6 +34,8 @@ var single_room_mode := false
 var upgrades_enabled := true
 var reward_generator := Upgrades.new()
 var reward_options: Array[String] = []
+var reward_rolls: Array[Dictionary] = []
+var gear_generator := GearRoll.new()
 var seed_override := -1
 var route_seed := 0
 var route_generator := Route.new()
@@ -117,6 +120,8 @@ func _begin_route() -> void:
 	route_seed = seed_override if seed_override >= 0 else int(randi())
 	current_room = route_generator.begin(route_seed)
 	reward_generator.begin(route_seed)
+	gear_generator.begin(route_seed)
+	reward_rolls.clear()
 	side_generator.begin(route_seed)
 	gold = 0
 	side_available = ""
@@ -287,6 +292,13 @@ func _complete_room() -> void:
 		route_options = route_generator.next_options(room_depth)
 		if upgrades_enabled:
 			reward_options = reward_generator.offer(player.combat.weapon, player.combat.skill, player.combat.weapon_rank, player.combat.skill_rank)
+			var combat = player.combat
+			var elite: bool = current_room.kind == "elite"
+			reward_rolls.clear()
+			for item in reward_options:
+				var kind: String = Upgrades.ITEMS[item].kind
+				var minimum: int = combat.weapon_roll.grade if item == combat.weapon else (combat.skill_roll.grade if item == combat.skill else 0)
+				reward_rolls.append(gear_generator.roll(kind, elite, chapter, minimum))
 			run_state = "reward"
 		else:
 			run_state = "route"
@@ -295,14 +307,16 @@ func select_reward(index: int) -> bool:
 	if run_state != "reward" or index < 0 or index >= reward_options.size():
 		return false
 	var item: String = reward_options[index]
+	var data: Dictionary = reward_rolls[index] if index < reward_rolls.size() else {}
 	match Upgrades.ITEMS[item]["kind"]:
 		"WEAPON":
-			player.combat.equip_weapon(item)
+			player.combat.equip_weapon(item, data)
 		"SKILL":
-			player.combat.equip_skill(item)
+			player.combat.equip_skill(item, data)
 		"RELIC":
 			player.combat.relics[item] = int(player.combat.relics.get(item, 0)) + 1
 	reward_options.clear()
+	reward_rolls.clear()
 	run_state = "route"
 	hud.reset_controls()
 	hud.queue_redraw()
