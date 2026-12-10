@@ -16,6 +16,7 @@ const GearRoll := preload("res://gear_roll.gd")
 const Upgrades := preload("res://upgrades.gd")
 const SideRooms := preload("res://side_rooms.gd")
 const Meta := preload("res://meta_progress.gd")
+const Checkpoint := preload("res://run_checkpoint.gd")
 const THINGS := [
 	Rect2(0, 300, 1600, 60),
 	Rect2(0, 0, 16, 300),
@@ -67,6 +68,10 @@ var meta_enabled := DisplayServer.get_name() != "headless"
 var meta_path := "user://ashbound_progress"
 var meta: Meta
 var meta_open := false
+var checkpoint_enabled := false
+var checkpoint: Checkpoint
+var resume_data: Dictionary = {}
+var checkpoint_failed := false
 var sky_layer: Node2D
 var mountain_layer: Node2D
 var grave_layer: Node2D
@@ -107,6 +112,11 @@ func _ready() -> void:
 	hud.world = self
 	layer.add_child(hud)
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if checkpoint_enabled:
+		if not resume_data.is_empty():
+			_restore_run(resume_data)
+		else:
+			_save_checkpoint()
 
 const SKY := preload("res://assets/cemetery/background.png")
 const MOUNTAINS := preload("res://assets/cemetery/mountains.png")
@@ -229,6 +239,7 @@ func select_route(index: int) -> bool:
 	side_options.clear()
 	route_history.append(String(room["title"]))
 	_enter_room(room, remaining_hp)
+	_save_checkpoint()
 	return true
 
 func can_continue() -> bool:
@@ -244,6 +255,7 @@ func continue_chapter() -> bool:
 	var next_room := route_generator.begin(chapter_seed, chapter)
 	route_history.append(String(next_room["title"]))
 	_enter_room(next_room, player.combat.hp)
+	_save_checkpoint()
 	return true
 
 func restart_run() -> void:
@@ -258,6 +270,7 @@ func restart_run() -> void:
 		meta.apply_to(player.combat)
 	_begin_route()
 	_enter_room(current_room, player.combat.max_hp)
+	_save_checkpoint()
 
 func toggle_meta() -> void:
 	if not meta_enabled or run_state not in ["defeat", "cleared"]:
@@ -308,6 +321,7 @@ func _complete_room() -> void:
 			run_state = "reward"
 		else:
 			run_state = "route"
+	_save_checkpoint()
 
 func select_reward(index: int) -> bool:
 	if run_state != "reward" or index < 0 or index >= reward_options.size():
@@ -324,6 +338,7 @@ func select_reward(index: int) -> bool:
 	reward_options.clear()
 	reward_rolls.clear()
 	run_state = "route"
+	_save_checkpoint()
 	hud.reset_controls()
 	hud.queue_redraw()
 	return true
@@ -344,6 +359,7 @@ func enter_side_room() -> bool:
 	route_options.assign(saved)
 	run_state = "side"
 	_lock_player()
+	_save_checkpoint()
 	hud.queue_redraw()
 	return true
 
@@ -398,6 +414,7 @@ func select_side(index: int) -> bool:
 		for other in side_options:
 			other["used"] = true
 	side_notice = "完成"
+	_save_checkpoint()
 	hud.queue_redraw()
 	return true
 
@@ -407,6 +424,7 @@ func leave_side_room() -> bool:
 	run_state = "route"
 	side_options.clear()
 	side_notice = ""
+	_save_checkpoint()
 	hud.reset_controls()
 	hud.queue_redraw()
 	return true
@@ -420,6 +438,7 @@ func _process(_delta: float) -> void:
 		if player.defeated:
 			run_state = "defeat"
 			_lock_player()
+			_save_checkpoint()
 		elif alive_count == 0:
 			_complete_room()
 	_update_parallax()
@@ -517,3 +536,75 @@ func _draw() -> void:
 		draw_texture_rect(STONE, Rect2(x - 10, 270, 20, 30), false, Color(0.75, 0.7, 0.82))
 
 	SideRooms.draw_prop(self, String(current_room.get("kind", "")))
+
+func _snapshot() -> Dictionary:
+	var c = player.combat
+	return {"state":run_state,"chapter":chapter,"room_depth":room_depth,"room":current_room,
+		"route_seed":route_seed,"route_rng":route_generator.rng.state,"reward_rng":reward_generator.rng.state,
+		"gear_rng":gear_generator.rng.state,"side_rng":side_generator.rng.state,"side_kinds":side_generator.kinds,
+		"routes":route_options,"history":route_history,"side_available":side_available,
+		"side_options":side_options,"side_history":side_history,"side_notice":side_notice,
+		"reward_options":reward_options,"reward_rolls":reward_rolls,"gold":gold,"embers":embers,"attempt":attempt,
+		"hp":c.hp,"max_hp":c.max_hp,"power":c.permanent_damage_level,"weapon":c.weapon,"skill":c.skill,
+		"weapon_rank":c.weapon_rank,"skill_rank":c.skill_rank,"relics":c.relics,
+		"weapon_roll":c.weapon_roll,"skill_roll":c.skill_roll}.duplicate(true)
+
+func _save_checkpoint() -> bool:
+	if not checkpoint_enabled:
+		return true
+	var finished := run_state == "defeat" or (run_state == "cleared" and chapter == Route.CHAPTER_COUNT)
+	checkpoint_failed = not checkpoint.save_run({} if finished else _snapshot())
+	# A finished run leaves a tombstone in both slots so a damaged newest slot cannot resurrect it.
+	if finished and not checkpoint_failed:
+		checkpoint_failed = not checkpoint.save_run({})
+	return not checkpoint_failed
+
+func _restore_run(d: Dictionary) -> void:
+	chapter = d.chapter
+	route_seed = d.route_seed
+	route_generator.begin(route_seed,chapter)
+	route_generator.rng.state = d.route_rng
+	reward_generator.rng.state = d.reward_rng
+	gear_generator.rng.state = d.gear_rng
+	side_generator.rng.state = d.side_rng
+	side_generator.kinds.assign(d.side_kinds)
+	route_history.assign(d.history)
+	side_history.assign(d.side_history)
+	side_available = d.side_available
+	side_notice = d.side_notice
+	side_options.assign(d.side_options)
+	reward_options.assign(d.reward_options)
+	reward_rolls.assign(d.reward_rolls)
+	gold = d.gold
+	embers = d.embers
+	attempt = d.attempt
+	var c = player.combat
+	c.max_hp = d.max_hp
+	c.permanent_damage_level = d.power
+	c.weapon = d.weapon
+	c.skill = d.skill
+	c.weapon_rank = d.weapon_rank
+	c.skill_rank = d.skill_rank
+	c.relics = d.relics.duplicate(true)
+	c.weapon_roll = d.weapon_roll.duplicate(true)
+	c.skill_roll = d.skill_roll.duplicate(true)
+	_enter_room(d.room.duplicate(true), d.hp)
+	route_options.assign(d.routes)
+	run_state = d.state
+	if run_state != "active":
+		_remove_enemies()
+		alive_count = 0
+		_lock_player()
+	hud.queue_redraw()
+
+func return_to_title() -> bool:
+	if not checkpoint_enabled:
+		return false
+	# Active combat resumes at its entrance checkpoint; never overwrite it with partial combat.
+	if checkpoint_failed:
+		if run_state == "active":
+			return false
+		if not _save_checkpoint():
+			return false
+	get_tree().change_scene_to_file("res://title.tscn")
+	return true

@@ -57,7 +57,7 @@ func _process(dt: float) -> void:
 		boss_hp = world.boss.hp
 		boss_phase = world.boss.phase
 	# Redraw only when visible values change; the cooldown is displayed in tenths.
-	var signature: Array = [combat.hp, combat.max_hp, combat.weapon, combat.skill, combat.weapon_rank, combat.skill_rank, ceili(combat.skill_cooldown * 10.0), combat.relics.hash(), combat.weapon_roll.hash(), combat.skill_roll.hash(), world.alive_count, world.run_state, world.chapter, world.room_depth, world.embers, world.gold, world.side_available, boss_hp, boss_phase, world.meta_open]
+	var signature: Array = [combat.hp, combat.max_hp, combat.weapon, combat.skill, combat.weapon_rank, combat.skill_rank, ceili(combat.skill_cooldown * 10.0), combat.relics.hash(), combat.weapon_roll.hash(), combat.skill_roll.hash(), world.alive_count, world.run_state, world.chapter, world.room_depth, world.embers, world.gold, world.side_available, boss_hp, boss_phase, world.meta_open, world.checkpoint_failed]
 	if signature != display_signature:
 		display_signature = signature
 		queue_redraw()
@@ -115,7 +115,32 @@ func side_exit_rect() -> Rect2:
 func reward_rect(index: int) -> Rect2:
 	return Rect2(size * 0.5 + Vector2(-279 + index * 186, -63), Vector2(174, 220))
 
+func menu_rect() -> Rect2:
+	return Rect2(size.x * 0.5 + 70, 8, 84, 38)
+
+func _draw_menu() -> void:
+	if not is_instance_valid(world) or not world.checkpoint_enabled:
+		return
+	var r := menu_rect()
+	draw_rect(r, Color("#241e2b"))
+	draw_rect(r, Color("#db8777") if world.checkpoint_failed else Color("#b99379"), false, 1)
+	draw_string(zh_font,r.position+Vector2(0,15),"選單 / F10",HORIZONTAL_ALIGNMENT_CENTER,r.size.x,9,Color("#fff0dc"))
+	draw_string(zh_font,r.position+Vector2(0,29),"存檔失敗" if world.checkpoint_failed else "自動保存",HORIZONTAL_ALIGNMENT_CENTER,r.size.x,8,Color("#db8777") if world.checkpoint_failed else Color("#c9b3b9"))
+
 func _input(event: InputEvent) -> void:
+	if is_instance_valid(world) and world.checkpoint_enabled and not world.meta_open:
+		var menu_pressed := false
+		if event is InputEventKey:
+			menu_pressed = event.pressed and not event.echo and event.physical_keycode == KEY_F10
+		elif event is InputEventScreenTouch:
+			menu_pressed = event.pressed and not event.canceled and menu_rect().has_point(event.position)
+		elif event is InputEventMouseButton:
+			menu_pressed = event.pressed and event.button_index == MOUSE_BUTTON_LEFT and menu_rect().has_point(event.position)
+		if menu_pressed:
+			reset_controls()
+			world.call_deferred("return_to_title")
+			get_viewport().set_input_as_handled()
+			return
 	if is_instance_valid(world) and world.run_state != "active":
 		var point := Vector2(-100, -100)
 		var pressed := false
@@ -291,9 +316,13 @@ func _draw() -> void:
 		draw_colored_polygon(PackedVector2Array([tip, back + side, back - side]), Color("#e6c6ac"))
 
 
+	if is_instance_valid(world) and world.run_state == "active":
+		_draw_menu()
 	if is_instance_valid(world) and world.run_state != "active":
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.04, 0.025, 0.07, 0.76 if world.run_state == "side" else 0.91))
 		var center := size * 0.5
+		if not world.meta_open:
+			_draw_menu()
 		if world.meta_open:
 			_draw_meta(font)
 			return
