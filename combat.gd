@@ -19,7 +19,9 @@ const SKILL_PROFILES := {
 }
 const WEAPON_PROFILES := {
 	"spear": {"duration": [0.28, 0.28, 0.42], "windup": [0.30, 0.30, 0.36], "reach": [67.0, 74.0, 102.0], "damage": [10, 13, 29]},
-	"scythe": {"duration": [0.32, 0.35, 0.48], "windup": [0.30, 0.32, 0.36], "reach": [55.0, 61.0, 76.0], "damage": [17, 20, 32]}
+	"scythe": {"duration": [0.32, 0.35, 0.48], "windup": [0.30, 0.32, 0.36], "reach": [55.0, 61.0, 76.0], "damage": [17, 20, 32]},
+	"dagger": {"duration": [0.17, 0.18, 0.26], "windup": [0.24, 0.25, 0.32], "reach": [33.0, 36.0, 45.0], "damage": [8, 10, 16]},
+	"hammer": {"duration": [0.37, 0.40, 0.55], "windup": [0.38, 0.40, 0.46], "reach": [51.0, 55.0, 72.0], "damage": [19, 23, 34]}
 }
 
 var player: CharacterBody2D
@@ -64,7 +66,7 @@ func attack_windup_fraction(index: int) -> float:
 	return float(WINDUP[index]) / float(DURATIONS[index])
 
 func attack_radial(index: int) -> bool:
-	return weapon == "scythe" and index == 2
+	return weapon in ["scythe", "hammer"] and index == 2
 
 func attack_damage(index: int) -> int:
 	var multiplier := 0.78 if weapon == "rapier" else (1.65 if weapon == "cleaver" else 1.0)
@@ -178,9 +180,9 @@ func _begin(next: int, facing: float) -> void:
 	attack_dir = facing
 
 func _strike() -> void:
-	var height := 22.0 if weapon == "spear" else 25.0
+	var height := 22.0 if weapon == "spear" else (32.0 if weapon == "hammer" and stage == 3 else 25.0)
 	if _hit_targets(attack_reach(stage - 1), attack_damage(stage - 1), attack_dir, attack_radial(stage - 1), height, 85.0 + stage * 22.0, "", true):
-		hitstop = 0.045 if stage < 3 else 0.07
+		hitstop = 0.045 if stage < 3 else (0.10 if weapon == "hammer" else 0.07)
 		skill_cooldown = maxf(0.0, skill_cooldown - 0.3 * int(relics.get("echo", 0)) - (0.5 if "resonance" in skill_roll.affixes else 0.0))
 
 func _hit_targets(reach: float, damage: int, direction: float, radial: bool, height: float, force: float, element: String = "", melee: bool = false) -> bool:
@@ -197,7 +199,15 @@ func _hit_targets(reach: float, damage: int, direction: float, radial: bool, hei
 		var dealt := damage
 		if melee and target.has_method("element_melee_multiplier"):
 			dealt = roundi(damage * target.element_melee_multiplier())
-		if target.receive_hit(dealt, (signf(offset.x) if offset.x != 0 else direction) if radial else direction, force):
+		var hit_dir := (signf(offset.x) if offset.x != 0 else direction) if radial else direction
+		if melee and weapon == "dagger" and absf(offset.x) >= 8.0 and target.has_method("backstab_vulnerable") and target.backstab_vulnerable(hit_dir):
+			dealt = roundi(dealt * 1.6)
+		var landed: bool
+		if melee and weapon == "hammer" and stage == 3 and target.has_method("receive_guard_break"):
+			landed = target.receive_guard_break(dealt, hit_dir, force)
+		else:
+			landed = target.receive_hit(dealt, hit_dir, force)
+		if landed:
 			hit = true
 			if element != "" and target.has_method("apply_element"):
 				target.apply_element(element, skill_rank, int(relics.get("element", 0)))

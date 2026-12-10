@@ -1,5 +1,6 @@
 extends Control
 
+const ArsenalFont := preload("res://arsenal_font.gd")
 const ForgeFont := preload("res://forge_font.gd")
 const GearRoll := preload("res://gear_roll.gd")
 const GearFont := preload("res://gear_font.gd")
@@ -28,7 +29,7 @@ var display_signature: Array = []
 
 func _ready() -> void:
 	zh_font = ChineseFont.create_font()
-	zh_font.fallbacks = [MetaFont.create_font(), BuildFont.create_font(), ChapterFont.create_font(), WeaponFont.create_font(), ElementFont.create_font(), SideFont.create_font(), GearFont.create_font(), ForgeFont.create_font()]
+	zh_font.fallbacks = [MetaFont.create_font(), BuildFont.create_font(), ChapterFont.create_font(), WeaponFont.create_font(), ElementFont.create_font(), SideFont.create_font(), GearFont.create_font(), ForgeFont.create_font(), ArsenalFont.create_font()]
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	resized.connect(queue_redraw)
 	fps_label = Label.new()

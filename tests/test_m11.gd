@@ -53,7 +53,7 @@ func _run() -> void:
 	for i in range(120):
 		var offer := gen.offer("blade","")
 		seen[offer[0]] = true
-	check(seen.size()==4 and seen.has("spear") and seen.has("scythe"), "both new weapons appear in normal rewards")
+	check(seen.size()==6 and seen.has("spear") and seen.has("scythe"), "both new weapons appear in normal rewards")
 	check(gen.offer("spear","",2)[0]=="spear" and gen.offer("scythe","",2)[0]=="scythe","both can upgrade")
 	check(gen.offer("spear","",3)[0]!="spear","max rank can switch")
 	var world = load("res://main.tscn").instantiate()

@@ -20,6 +20,10 @@ func receive_hit(amount: int, direction: float, strength: float) -> bool:
 		return true
 	return super.receive_hit(amount, direction, strength)
 
+func receive_guard_break(amount: int, direction: float, strength: float) -> bool:
+	blocked_left = 0.0
+	return super.receive_hit(amount, direction, strength)
+
 func melee_reach() -> float:
 	return 53.0
 

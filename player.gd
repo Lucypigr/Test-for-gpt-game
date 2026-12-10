@@ -147,10 +147,10 @@ func animation_sample() -> Array:
 		# The fourth-to-fifth frame transition coincides with the real damage event.
 		var impact: float = combat.attack_windup_fraction(combat.stage - 1)
 		var frame := clampi(int(fraction / impact * 4.0), 0, 3) if not combat.struck else (4 if fraction < impact + (1.0 - impact) * 0.5 else 5)
-		if combat.weapon == "spear":
+		if combat.weapon in ["spear", "dagger"]:
 			# A crouched forward lunge rather than the sword's overhead swing.
 			return [WeaponArt.body(RUN), [0, 1, 2, 3, 4, 5][frame], Vector2(83, 83)]
-		if combat.weapon == "scythe":
+		if combat.weapon in ["scythe", "hammer"]:
 			return [WeaponArt.body(ATTACK), frame, Vector2(70, 83)]
 		return [ATTACK, frame, Vector2(70, 83)]
 	if combat.dash_left > 0.0:

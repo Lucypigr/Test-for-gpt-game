@@ -150,7 +150,7 @@ const BODY_PNG := {
 static var stripped: Dictionary = {}
 
 static func supports(weapon: String) -> bool:
-	return weapon in ["spear", "scythe"]
+	return weapon in ["spear", "scythe", "dagger", "hammer"]
 
 static func body(source: Texture2D) -> Texture2D:
 	var key := source.resource_path.get_file()
@@ -179,8 +179,12 @@ static func draw_weapon(node: Node2D, combat, facing: float, tint: Color) -> voi
 		impact = combat.attack_windup_fraction(combat.stage-1)
 	if combat.weapon == "spear":
 		_draw_spear(node, combat, phase, impact, tint)
-	else:
+	elif combat.weapon == "scythe":
 		_draw_scythe(node, combat, phase, impact, tint)
+	elif combat.weapon == "dagger":
+		_draw_dagger(node, combat, phase, impact, tint)
+	else:
+		_draw_hammer(node, combat, phase, impact, tint)
 	node.draw_set_transform(Vector2.ZERO)
 
 static func _draw_spear(node: Node2D, c, p: float, hit: float, tint: Color) -> void:
@@ -250,3 +254,58 @@ static func _draw_scythe(node: Node2D, c, p: float, hit: float, tint: Color) -> 
 		else:
 			node.draw_arc(Vector2.ZERO,radius,angle-0.75,angle+0.78,24,Color(0.73,0.30,0.9,fade*0.78),7)
 			node.draw_arc(Vector2.ZERO,radius-2,angle-0.65,angle+0.64,24,Color(0.98,0.85,1,fade),2)
+
+
+# Original weapon silhouettes aligned to the existing swordless CC0 hero poses.
+static func _draw_dagger(node: Node2D, c, p: float, hit: float, tint: Color) -> void:
+	var grip := Vector2(6,-5)
+	var angle := -0.85
+	if c.stage > 0:
+		var extension := lerpf(-5,12,p/hit) if p<=hit else lerpf(12,0,(p-hit)/(1-hit))
+		grip.x += extension
+		angle = -0.18 if c.stage != 2 else 0.24
+	var dir := Vector2.from_angle(angle)
+	var side := dir.orthogonal()
+	var hilt := grip+dir*5
+	var tip := grip+dir*21
+	node.draw_line(grip-dir*6,hilt,Color("#38273c")*tint,5)
+	node.draw_line(grip-dir*5,hilt,Color("#946654")*tint,2)
+	node.draw_line(hilt-side*5,hilt+side*5,Color("#e7bf76")*tint,3)
+	node.draw_colored_polygon(PackedVector2Array([hilt-side*4,tip, hilt+side*4,hilt-dir*2]),Color("#66818f")*tint)
+	node.draw_colored_polygon(PackedVector2Array([hilt-side*2,tip,hilt+side*1]),Color("#e5f8f4")*tint)
+	if c.stage>0 and c.struck:
+		var fade := clampf(1.0-(p-hit)/(1-hit),0,1)
+		var reach: float = c.attack_reach(c.stage-1)
+		for i in range(3 if c.stage==3 else 2):
+			var y := -8.0+i*7
+			node.draw_line(Vector2(9,y),Vector2(reach,y-3),Color(0.25,0.94,0.81,fade*0.78),4)
+			node.draw_line(Vector2(14,y),Vector2(reach,y-3),Color(0.95,1,0.91,fade),1)
+
+static func _draw_hammer(node: Node2D, c, p: float, hit: float, tint: Color) -> void:
+	var grip := Vector2(4,-4)
+	var angle := -1.18
+	if c.stage>0:
+		angle = lerpf(-2.55,0.36,p/hit) if p<=hit else lerpf(0.36,0.89,(p-hit)/(1-hit))
+		if c.stage==2:
+			angle = lerpf(-1.8,0.08,p/hit) if p<=hit else lerpf(0.08,0.7,(p-hit)/(1-hit))
+	var dir := Vector2.from_angle(angle)
+	var side := dir.orthogonal()
+	var end := grip+dir*30
+	node.draw_line(grip-dir*17,end,Color("#2a1e27")*tint,7)
+	node.draw_line(grip-dir*16,end,Color("#95724c")*tint,3)
+	var corners := PackedVector2Array([end-dir*8-side*14,end+dir*10-side*14,end+dir*13-side*10,end+dir*13+side*10,end+dir*10+side*14,end-dir*8+side*14])
+	node.draw_colored_polygon(corners,Color("#302a3a")*tint)
+	node.draw_colored_polygon(PackedVector2Array([end-dir*5-side*11,end+dir*10-side*11,end+dir*10+side*11,end-dir*5+side*11]),Color("#8c7769")*tint)
+	node.draw_line(end+dir*8-side*11,end+dir*8+side*11,Color("#ffbd72")*tint,3)
+	node.draw_line(end-dir*4-side*7,end+dir*9-side*7,Color("#d6c6a1")*tint,2)
+	if c.stage>0 and c.struck:
+		var fade := clampf(1.0-(p-hit)/(1-hit),0,1)
+		var reach: float = c.attack_reach(c.stage-1)
+		if c.stage==3:
+			node.draw_line(Vector2(-reach,12),Vector2(reach,12),Color(1,0.45,0.12,fade),4)
+			for i in range(-4,5):
+				var x := reach*i/4.0
+				node.draw_colored_polygon(PackedVector2Array([Vector2(x-5,12),Vector2(x,12-22*fade),Vector2(x+5,12)]),Color(1,0.65,0.24,fade*0.85))
+		else:
+			node.draw_arc(Vector2.ZERO,reach,-0.95,0.85,18,Color(1,0.47,0.16,fade*0.8),8)
+			node.draw_arc(Vector2.ZERO,reach,-0.8,0.72,18,Color(1,0.9,0.6,fade),2)

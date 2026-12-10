@@ -19,10 +19,16 @@ func armored() -> bool:
 	return hp > 0 and state in [State.IDLE, State.CHASE] and ai_enabled
 
 func receive_hit(amount: int, direction: float, strength: float) -> bool:
+	return _apply_hit(amount, direction, strength, false)
+
+func receive_guard_break(amount: int, direction: float, strength: float) -> bool:
+	return _apply_hit(amount, direction, strength, true)
+
+func _apply_hit(amount: int, direction: float, strength: float, bypass: bool) -> bool:
 	if hp <= 0 or amount <= 0:
 		return false
 	var reduced := amount
-	if armored() and direction * facing < 0 and strength > 0:
+	if not bypass and armored() and direction * facing < 0 and strength > 0:
 		reduced = maxi(1, roundi(amount*0.6))
 		blocked_left = 0.22
 	hp = maxi(0,hp-reduced)

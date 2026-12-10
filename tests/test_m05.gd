@@ -120,15 +120,16 @@ func _run() -> void:
 		enemy.ai_enabled = false
 		enemy.position.x = 800.0
 	target = world.enemies[0]
-	target.position = Vector2(p.position.x + 44, p.position.y)
+	target.position = Vector2(p.position.x + minf(44.0, c.attack_reach(0) - 4.0), p.position.y)
+	target.facing = -1.0
 	target.hp = 100
 	await frames(3)
 	var damage: int = c.attack_damage(0)
 	Input.action_press("attack")
 	await frames(3)
 	Input.action_release("attack")
-	await frames(9)
-	check(target.hp == 100 - damage and c.attack_reach(0) > 43.0, "weapon modifies actual melee hit and reach")
+	await frames(12)
+	check(target.hp == 100 - damage and not is_equal_approx(c.attack_reach(0), 43.0), "weapon modifies actual melee hit and reach")
 	check(c.attack_duration(0) != 0.24, "weapon changes timing")
 	await clear_room(world)
 	var relic: String = world.reward_options[2]

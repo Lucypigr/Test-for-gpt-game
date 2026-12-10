@@ -29,6 +29,9 @@ func apply_element(kind: String, rank: int, relic_count: int) -> void:
 	if hp > 0:
 		elements.apply(kind, rank, relic_count)
 
+func backstab_vulnerable(direction: float) -> bool:
+	return hp > 0 and facing * direction > 0
+
 func element_melee_multiplier() -> float:
 	return elements.melee_multiplier()
 
