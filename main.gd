@@ -4,6 +4,8 @@ const Dummy := preload("res://dummy.gd")
 const HexEnemy := preload("res://hex_enemy.gd")
 const FlyingEye := preload("res://flying_eye.gd")
 const Boss := preload("res://boss.gd")
+const SealBoss := preload("res://seal_boss.gd")
+const TempleArt := preload("res://temple_art.gd")
 const Player := preload("res://player.gd")
 const TouchHUD := preload("res://touch_hud.gd")
 const Route := preload("res://room_route.gd")
@@ -37,6 +39,7 @@ var current_room: Dictionary = {}
 var route_options: Array[Dictionary] = []
 var route_history: Array[String] = []
 var room_depth := 1
+var chapter := 1
 var embers := 0
 var room_width := 1600
 var room_rects: Array[Rect2] = []
@@ -103,6 +106,7 @@ const BUSH := preload("res://assets/cemetery/bush-small.png")
 const STONE := preload("res://assets/cemetery/stone-1.png")
 
 func _begin_route() -> void:
+	chapter = 1
 	route_seed = seed_override if seed_override >= 0 else int(randi())
 	current_room = route_generator.begin(route_seed)
 	reward_generator.begin(route_seed)
@@ -138,6 +142,8 @@ func _build_terrain() -> void:
 	queue_redraw()
 	if is_instance_valid(sky_layer):
 		sky_layer.queue_redraw()
+		mountain_layer.queue_redraw()
+		grave_layer.queue_redraw()
 		_update_parallax()
 
 func _spawn_enemies() -> void:
@@ -146,16 +152,16 @@ func _spawn_enemies() -> void:
 	for i in range(points.size()):
 		var enemy: CharacterBody2D
 		if kind.begins_with("boss"):
-			enemy = Boss.new()
+			enemy = SealBoss.new() if chapter == 2 else Boss.new()
 			enemy.elite = kind == "boss_elite"
 			boss = enemy
-		elif not training_mode and room_depth >= 2 and i == points.size() - 1:
+		elif not training_mode and (room_depth >= 2 or chapter == 2) and i == points.size() - 1:
 			enemy = HexEnemy.new()
-		elif not training_mode and room_depth == 3 and i == 1:
+		elif not training_mode and (room_depth == 3 or chapter == 2) and i == 1:
 			enemy = FlyingEye.new()
 		else:
 			enemy = Dummy.new()
-			if not training_mode and room_depth == 2 and i == 0:
+			if not training_mode and (room_depth == 2 or (chapter == 2 and room_depth == 1)) and i == 0:
 				enemy.visual_type = "goblin"
 			elif not training_mode and room_depth >= 3 and i == 0:
 				enemy.visual_type = "mushroom"
@@ -198,6 +204,18 @@ func select_route(index: int) -> bool:
 	var remaining_hp: int = player.combat.hp
 	route_history.append(String(room["title"]))
 	_enter_room(room, remaining_hp)
+	return true
+
+func can_continue() -> bool:
+	return run_state == "cleared" and chapter == 1 and room_depth == Route.ROOM_COUNT and not single_room_mode and not meta_open
+
+func continue_chapter() -> bool:
+	if not can_continue():
+		return false
+	chapter = 2
+	var next_room := route_generator.begin(route_seed ^ 0x6E5102, chapter)
+	route_history.append(String(next_room["title"]))
+	_enter_room(next_room, player.combat.hp)
 	return true
 
 func restart_run() -> void:
@@ -309,19 +327,31 @@ func _update_parallax() -> void:
 	grave_layer.position.x = view_left * 0.37
 
 func _draw_sky() -> void:
+	if chapter == 2:
+		TempleArt.sky(sky_layer)
+		return
 	sky_layer.draw_rect(Rect2(-2, 0, 644, 360), Color("#18101f"))
 	sky_layer.draw_texture_rect(SKY, Rect2(0, -14, 640, 374), false, Color(0.95, 0.65, 0.68) if current_room.get("kind") in ["elite", "boss_elite", "boss"] else Color(0.82, 0.82, 0.90))
 
 func _draw_mountains() -> void:
+	if chapter == 2:
+		TempleArt.depth(mountain_layer)
+		return
 	for i in range(-1, 5):
 		mountain_layer.draw_texture_rect(MOUNTAINS, Rect2(i * 300, 38, 300, 280), false, Color(0.76, 0.76, 0.88))
 
 func _draw_graveyard() -> void:
+	if chapter == 2:
+		TempleArt.columns(grave_layer)
+		return
 	for i in range(-1, 5):
 		grave_layer.draw_texture_rect(GRAVEYARD, Rect2(i * 576, 132, 576, 184.5), false, Color(0.85, 0.84, 0.96))
 
 func _draw() -> void:
 	terrain_draw_count += 1
+	if chapter == 2:
+		TempleArt.floor_art(self, room_rects, room_width)
+		return
 	for x in [60, 320, 750, 1200, 1500]:
 		var tex: Texture2D = TREE_A if int(x) % 3 == 0 else TREE_B
 		draw_texture_rect(tex, Rect2(x - 66, 192, 132, 108), false, Color(0.72, 0.68, 0.83))

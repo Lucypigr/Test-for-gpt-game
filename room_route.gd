@@ -2,9 +2,13 @@ extends RefCounted
 
 const ROOM_COUNT := 4
 var rng := RandomNumberGenerator.new()
+var chapter := 1
 
-func begin(run_seed: int) -> Dictionary:
+func begin(run_seed: int, act: int = 1) -> Dictionary:
+	chapter = clampi(act, 1, 2)
 	rng.seed = run_seed
+	if chapter == 2:
+		return {"title": "封印殿入口", "kind": "entrance", "depth": 1, "width": 1120, "layout": 3, "points": [230, 490, 760], "hp": 72, "embers": 6, "heal": 12}
 	return {"title": "墓園入口", "kind": "entrance", "depth": 1, "width": 1600, "layout": -1, "points": [190, 590, 880], "hp": 51, "embers": 3, "heal": 0}
 
 func next_options(depth: int) -> Array[Dictionary]:
@@ -16,6 +20,8 @@ func next_options(depth: int) -> Array[Dictionary]:
 	return [_make_room(next_depth, false), _make_room(next_depth, true)]
 
 func _boss_room(elite: bool) -> Dictionary:
+	if chapter == 2:
+		return {"title": "深淵王座" if elite else "封印之門", "kind": "boss_elite" if elite else "boss", "depth": ROOM_COUNT, "width": 960, "layout": -2, "points": [590], "hp": 430 if elite else 350, "embers": 36 if elite else 24, "heal": 0}
 	return {"title": "詛咒王座" if elite else "守衛之門", "kind": "boss_elite" if elite else "boss", "depth": ROOM_COUNT, "width": 880, "layout": -2, "points": [550], "hp": 290 if elite else 230, "embers": 20 if elite else 12, "heal": 0}
 
 func _make_room(depth: int, elite: bool) -> Dictionary:
@@ -29,15 +35,18 @@ func _make_room(depth: int, elite: bool) -> Dictionary:
 	for i in range(count):
 		var center := int(220.0 + float(width - 380) * i / maxf(float(count - 1), 1.0))
 		points.append(center + rng.randi_range(-24, 24))
+	if chapter == 2:
+		normal_names = ["幽暗長廊", "封印之室", "沉寂石殿"]
+		elite_names = ["深淵祭壇", "血色石殿", "幽冥王座"]
 	return {
 		"title": elite_names[variant] if elite else normal_names[variant],
 		"kind": "elite" if elite else "combat",
 		"depth": depth,
 		"width": width,
-		"layout": variant,
+		"layout": variant + (3 if chapter == 2 else 0),
 		"points": points,
-		"hp": (60 if elite else 51) + (depth - 2) * 5,
-		"embers": (6 if elite else 3) + depth - 2,
+		"hp": (60 if elite else 51) + (depth - 2) * 5 + (22 if chapter == 2 else 0),
+		"embers": (6 if elite else 3) + depth - 2 + (4 if chapter == 2 else 0),
 		"heal": 20 if elite else 12
 	}
 
@@ -55,9 +64,18 @@ func terrain(room: Dictionary) -> Array[Rect2]:
 		1:
 			fractions = [0.25, 0.52, 0.64, 0.83]
 			heights = [235.0, 250.0, 211.0, 242.0]
-		_:
+		2:
 			fractions = [0.30, 0.44, 0.61, 0.78]
 			heights = [245.0, 207.0, 216.0, 246.0]
+		3:
+			fractions = [0.27, 0.50, 0.74]
+			heights = [250.0, 214.0, 250.0]
+		4:
+			fractions = [0.22, 0.40, 0.63, 0.82]
+			heights = [258.0, 225.0, 225.0, 258.0]
+		_:
+			fractions = [0.31, 0.48, 0.66]
+			heights = [240.0, 202.0, 240.0]
 	for i in range(fractions.size()):
 		result.append(Rect2(roundf(width * fractions[i]) - 40, heights[i], 80, 12))
 	return result

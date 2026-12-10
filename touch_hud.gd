@@ -4,6 +4,7 @@ const Upgrades := preload("res://upgrades.gd")
 const ChineseFont := preload("res://ui_font_zh.gd")
 const MetaFont := preload("res://meta_font.gd")
 const BuildFont := preload("res://build_font.gd")
+const ChapterFont := preload("res://chapter_font.gd")
 const Meta := preload("res://meta_progress.gd")
 var zh_font: FontFile
 
@@ -21,7 +22,7 @@ var display_signature: Array = []
 
 func _ready() -> void:
 	zh_font = ChineseFont.create_font()
-	zh_font.fallbacks = [MetaFont.create_font(), BuildFont.create_font()]
+	zh_font.fallbacks = [MetaFont.create_font(), BuildFont.create_font(), ChapterFont.create_font()]
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	resized.connect(queue_redraw)
 	fps_label = Label.new()
@@ -49,7 +50,7 @@ func _process(dt: float) -> void:
 		boss_hp = world.boss.hp
 		boss_phase = world.boss.phase
 	# Redraw only when visible values change; the cooldown is displayed in tenths.
-	var signature: Array = [combat.hp, combat.max_hp, combat.weapon, combat.skill, combat.weapon_rank, combat.skill_rank, ceili(combat.skill_cooldown * 10.0), combat.relics.hash(), world.alive_count, world.run_state, world.room_depth, world.embers, boss_hp, boss_phase, world.meta_open]
+	var signature: Array = [combat.hp, combat.max_hp, combat.weapon, combat.skill, combat.weapon_rank, combat.skill_rank, ceili(combat.skill_cooldown * 10.0), combat.relics.hash(), world.alive_count, world.run_state, world.chapter, world.room_depth, world.embers, boss_hp, boss_phase, world.meta_open]
 	if signature != display_signature:
 		display_signature = signature
 		queue_redraw()
@@ -68,7 +69,12 @@ func button_at(point: Vector2) -> int:
 			closest = i
 	return closest
 
+func continue_rect() -> Rect2:
+	return Rect2(size * 0.5 + Vector2(-182, 30), Vector2(176, 40))
+
 func retry_rect() -> Rect2:
+	if is_instance_valid(world) and world.can_continue():
+		return Rect2(size * 0.5 + Vector2(6, 30), Vector2(176, 40))
 	return Rect2(size * 0.5 + Vector2(-82, 30), Vector2(164, 40))
 
 func meta_button() -> Rect2:
@@ -129,6 +135,9 @@ func _input(event: InputEvent) -> void:
 						world.select_route(i)
 						get_viewport().set_input_as_handled()
 						break
+			elif world.can_continue() and (key == KEY_C or continue_rect().has_point(point)):
+				world.continue_chapter()
+				get_viewport().set_input_as_handled()
 			elif world.meta_enabled and (key == KEY_M or meta_button().has_point(point)):
 				world.toggle_meta()
 				get_viewport().set_input_as_handled()
@@ -186,7 +195,7 @@ func _draw() -> void:
 	if font == null:
 		return
 	draw_string(font, Vector2(15, 22), "灰燼之誓", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("#e6c6ac"))
-	draw_string(font, Vector2(15, 36), String(world.current_room.get("title", "墓園")) if is_instance_valid(world) else "墓園", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#9b93a2"))
+	draw_string(font, Vector2(15, 36), ("第 %d 章  |  %s" % [world.chapter, world.current_room.get("title", "墓園")]) if is_instance_valid(world) else "墓園", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#9b93a2"))
 	draw_string(font, Vector2(15, 49), "A/D 移動  空白鍵 跳躍  J 攻擊  K 衝刺  L 技能", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#9b93a2"))
 	if is_instance_valid(world):
 		draw_string(font, Vector2(size.x - 170, 22), "敵人  %d / %d" % [world.alive_count, world.enemies.size()], HORIZONTAL_ALIGNMENT_RIGHT, 154, 14, Color("#e6c6ac"))
@@ -202,7 +211,7 @@ func _draw() -> void:
 		var boss = world.boss
 		var bar := Rect2(size.x * 0.5 - 105, 105, 210, 7)
 		var accent := Color("#f17b76") if boss.phase == 2 else Color("#c9a2ba")
-		draw_string(font, bar.position + Vector2(0, -5), "墓穴守衛  ／  第 %d 階段" % boss.phase, HORIZONTAL_ALIGNMENT_CENTER, bar.size.x, 11, accent)
+		draw_string(font, bar.position + Vector2(0, -5), ("%s  ／  第 %d 階段" % ["封印祭司" if world.chapter == 2 else "墓穴守衛", boss.phase]), HORIZONTAL_ALIGNMENT_CENTER, bar.size.x, 11, accent)
 		draw_rect(bar, Color("#2e202d"))
 		draw_rect(Rect2(bar.position, Vector2(bar.size.x * float(boss.hp) / boss.max_hp, bar.size.y)), accent)
 		draw_rect(bar, Color("#8c685f"), false, 1)
@@ -284,14 +293,18 @@ func _draw() -> void:
 				draw_rect(rect, accent, false, 1.5)
 				draw_string(font, rect.position + Vector2(12, 23), "%d  /  %s" % [i + 1, ("精英首領" if elite else "首領") if is_boss else ("精英房" if elite else "戰鬥房")], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, accent)
 				draw_string(font, rect.position + Vector2(12, 49), String(option["title"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color("#fff0dc"))
-				draw_string(font, rect.position + Vector2(12, 76), "墓穴守衛  |  生命 %d" % option["hp"] if is_boss else "%d 名敵人  |  每名生命 %d" % [option["points"].size(), option["hp"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("#e6c6ac"))
+				draw_string(font, rect.position + Vector2(12, 76), ("%s  |  生命 %d" % ["封印祭司" if world.chapter == 2 else "墓穴守衛", option["hp"]]) if is_boss else "%d 名敵人  |  每名生命 %d" % [option["points"].size(), option["hp"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("#e6c6ac"))
 				draw_string(font, rect.position + Vector2(12, 98), "通關：餘燼 +%d，生命 +%d" % [option["embers"], option["heal"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, accent)
 				draw_string(font, rect.position + Vector2(12, 119), "點選／按 %d" % (i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#b2a2b6"))
 			return
 		var win: bool = world.run_state == "cleared"
-		draw_string(font, center + Vector2(-160, -40), "冒險通關" if win else "你已陣亡", HORIZONTAL_ALIGNMENT_CENTER, 320, 25, Color("#ffd293") if win else Color("#f07b76"))
+		draw_string(font, center + Vector2(-160, -40), ("第一章通關" if world.can_continue() else "冒險通關") if win else "你已陣亡", HORIZONTAL_ALIGNMENT_CENTER, 320, 25, Color("#ffd293") if win else Color("#f07b76"))
 		draw_string(font, center + Vector2(-210, -12), "房間 %d/4  |  餘燼 %d  |  第 %d 次冒險" % [world.room_depth, world.embers, world.attempt], HORIZONTAL_ALIGNMENT_CENTER, 420, 13, Color("#e6c6ac"))
-		draw_string(font, center + Vector2(-210, 9), "開始新的冒險" if win else "墓園等待你的歸來。", HORIZONTAL_ALIGNMENT_CENTER, 420, 12, Color("#b2a2b6"))
+		draw_string(font, center + Vector2(-210, 9), ("保留裝備與生命，前往封印殿" if world.can_continue() else "開始新的冒險") if win else "墓園等待你的歸來。", HORIZONTAL_ALIGNMENT_CENTER, 420, 12, Color("#b2a2b6"))
+		if world.can_continue():
+			draw_rect(continue_rect(), Color("#2c4a46"))
+			draw_rect(continue_rect(), Color("#8bd2b7"), false, 1.5)
+			draw_string(font, continue_rect().position + Vector2(0, 25), "第二章／C", HORIZONTAL_ALIGNMENT_CENTER, continue_rect().size.x, 15, Color("#d4f5e8"))
 		draw_rect(retry_rect(), Color("#513245"))
 		draw_rect(retry_rect(), Color("#d7a77e"), false, 1.5)
 		draw_string(font, retry_rect().position + Vector2(0, 25), "再戰／R", HORIZONTAL_ALIGNMENT_CENTER, retry_rect().size.x, 15, Color("#fff0dc"))
