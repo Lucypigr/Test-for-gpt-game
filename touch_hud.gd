@@ -7,6 +7,7 @@ const BuildFont := preload("res://build_font.gd")
 const ChapterFont := preload("res://chapter_font.gd")
 const WeaponFont := preload("res://weapon_font.gd")
 const ElementFont := preload("res://element_font.gd")
+const SideFont := preload("res://side_font.gd")
 const Meta := preload("res://meta_progress.gd")
 var zh_font: FontFile
 
@@ -24,7 +25,7 @@ var display_signature: Array = []
 
 func _ready() -> void:
 	zh_font = ChineseFont.create_font()
-	zh_font.fallbacks = [MetaFont.create_font(), BuildFont.create_font(), ChapterFont.create_font(), WeaponFont.create_font(), ElementFont.create_font()]
+	zh_font.fallbacks = [MetaFont.create_font(), BuildFont.create_font(), ChapterFont.create_font(), WeaponFont.create_font(), ElementFont.create_font(), SideFont.create_font()]
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	resized.connect(queue_redraw)
 	fps_label = Label.new()
@@ -52,7 +53,7 @@ func _process(dt: float) -> void:
 		boss_hp = world.boss.hp
 		boss_phase = world.boss.phase
 	# Redraw only when visible values change; the cooldown is displayed in tenths.
-	var signature: Array = [combat.hp, combat.max_hp, combat.weapon, combat.skill, combat.weapon_rank, combat.skill_rank, ceili(combat.skill_cooldown * 10.0), combat.relics.hash(), world.alive_count, world.run_state, world.chapter, world.room_depth, world.embers, boss_hp, boss_phase, world.meta_open]
+	var signature: Array = [combat.hp, combat.max_hp, combat.weapon, combat.skill, combat.weapon_rank, combat.skill_rank, ceili(combat.skill_cooldown * 10.0), combat.relics.hash(), world.alive_count, world.run_state, world.chapter, world.room_depth, world.embers, world.gold, world.side_available, boss_hp, boss_phase, world.meta_open]
 	if signature != display_signature:
 		display_signature = signature
 		queue_redraw()
@@ -98,6 +99,15 @@ func reset_controls() -> void:
 func route_rect(index: int) -> Rect2:
 	return Rect2(size * 0.5 + Vector2(-245 + index * 252, -35), Vector2(238, 132))
 
+func side_entry_rect() -> Rect2:
+	return Rect2(size * 0.5 + Vector2(-245, 108), Vector2(490, 42))
+
+func side_card(index: int) -> Rect2:
+	return Rect2(size * 0.5 + Vector2(-246 + (index % 2) * 250, -90 + int(index / 2.0) * 90), Vector2(242, 82))
+
+func side_exit_rect() -> Rect2:
+	return Rect2(size * 0.5 + Vector2(-100, 114), Vector2(200, 42))
+
 func reward_rect(index: int) -> Rect2:
 	return Rect2(size * 0.5 + Vector2(-279 + index * 186, -57), Vector2(174, 154))
 
@@ -131,7 +141,20 @@ func _input(event: InputEvent) -> void:
 						world.select_reward(i)
 						get_viewport().set_input_as_handled()
 						break
+			elif world.run_state == "side":
+				if key == KEY_E or side_exit_rect().has_point(point):
+					world.leave_side_room()
+				else:
+					for i in range(world.side_options.size()):
+						if key == [KEY_1, KEY_2, KEY_3, KEY_4][i] or side_card(i).has_point(point):
+							world.select_side(i)
+							break
+				get_viewport().set_input_as_handled()
 			elif world.run_state == "route":
+				if world.side_available != "" and (key == KEY_3 or side_entry_rect().has_point(point)):
+					world.enter_side_room()
+					get_viewport().set_input_as_handled()
+					return
 				for i in range(2):
 					if key == [KEY_1, KEY_2][i] or route_rect(i).has_point(point):
 						world.select_route(i)
@@ -203,6 +226,7 @@ func _draw() -> void:
 		draw_string(font, Vector2(size.x - 170, 22), "敵人  %d / %d" % [world.alive_count, world.enemies.size()], HORIZONTAL_ALIGNMENT_RIGHT, 154, 14, Color("#e6c6ac"))
 		draw_string(font, Vector2(size.x - 170, 39), "房間 %d/4  |  餘燼 %d" % [world.room_depth, world.embers], HORIZONTAL_ALIGNMENT_RIGHT, 154, 10, Color("#b2a2b6"))
 	if is_instance_valid(world):
+		draw_string(font, Vector2(size.x * 0.5 - 55, 42), "金幣 %d" % world.gold, HORIZONTAL_ALIGNMENT_CENTER, 110, 12, Color("#e9bc77"))
 		for i in range(3):
 			draw_line(Vector2(size.x * 0.5 - 39 + i * 26, 23), Vector2(size.x * 0.5 - 13 + i * 26, 23), Color("#655365"), 2.0)
 		for i in range(4):
@@ -259,7 +283,7 @@ func _draw() -> void:
 
 
 	if is_instance_valid(world) and world.run_state != "active":
-		draw_rect(Rect2(Vector2.ZERO, size), Color(0.04, 0.025, 0.07, 0.91))
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.04, 0.025, 0.07, 0.76 if world.run_state == "side" else 0.91))
 		var center := size * 0.5
 		if world.meta_open:
 			_draw_meta(font)
@@ -282,9 +306,12 @@ func _draw() -> void:
 					draw_string(font, rect.position + Vector2(0, 91 + line * 14), lines[line], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 10, Color("#e6c6ac"))
 				draw_string(font, rect.position + Vector2(0, 143), "點選／按 %d" % (i + 1), HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 10, accent)
 			return
+		if world.run_state == "side":
+			_draw_side(font)
+			return
 		if world.run_state == "route":
 			draw_string(font, center + Vector2(-240, -104), "選擇前進路線", HORIZONTAL_ALIGNMENT_CENTER, 480, 25, Color("#ffd293"))
-			draw_string(font, center + Vector2(-240, -79), "第 %d 房清除  |  生命 %d / %d  |  餘燼 %d" % [world.room_depth, player.combat.hp, player.combat.max_hp, world.embers], HORIZONTAL_ALIGNMENT_CENTER, 480, 12, Color("#e6c6ac"))
+			draw_string(font, center + Vector2(-240, -79), "第 %d 房清除  |  生命 %d / %d  |  金幣 %d" % [world.room_depth, player.combat.hp, player.combat.max_hp, world.gold], HORIZONTAL_ALIGNMENT_CENTER, 480, 12, Color("#e6c6ac"))
 			for i in range(world.route_options.size()):
 				var option: Dictionary = world.route_options[i]
 				var rect := route_rect(i)
@@ -296,8 +323,13 @@ func _draw() -> void:
 				draw_string(font, rect.position + Vector2(12, 23), "%d  /  %s" % [i + 1, ("精英首領" if elite else "首領") if is_boss else ("精英房" if elite else "戰鬥房")], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, accent)
 				draw_string(font, rect.position + Vector2(12, 49), String(option["title"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color("#fff0dc"))
 				draw_string(font, rect.position + Vector2(12, 76), ("%s  |  生命 %d" % ["封印祭司" if world.chapter == 2 else "墓穴守衛", option["hp"]]) if is_boss else "%d 名敵人  |  每名生命 %d" % [option["points"].size(), option["hp"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("#e6c6ac"))
-				draw_string(font, rect.position + Vector2(12, 98), "通關：餘燼 +%d，生命 +%d" % [option["embers"], option["heal"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, accent)
+				draw_string(font, rect.position + Vector2(12, 98), "金幣 +%d  餘燼 +%d  生命 +%d" % [world.room_gold(option), option["embers"], option["heal"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 10, accent)
 				draw_string(font, rect.position + Vector2(12, 119), "點選／按 %d" % (i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#b2a2b6"))
+			if world.side_available != "":
+				var rect := side_entry_rect()
+				draw_rect(rect, Color("#46352e"))
+				draw_rect(rect, Color("#e9bc77"), false, 1.5)
+				draw_string(font, rect.position + Vector2(0, 26), "探索：%s ／ 3" % world.side_generator.TITLES[world.side_available], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 15, Color("#ffe4aa"))
 			return
 		var win: bool = world.run_state == "cleared"
 		draw_string(font, center + Vector2(-160, -40), ("第一章通關" if world.can_continue() else "冒險通關") if win else "你已陣亡", HORIZONTAL_ALIGNMENT_CENTER, 320, 25, Color("#ffd293") if win else Color("#f07b76"))
@@ -345,3 +377,25 @@ func _draw_meta(font: Font) -> void:
 	draw_string(font, meta_back().position + Vector2(0, 21), "返回／M", HORIZONTAL_ALIGNMENT_CENTER, meta_back().size.x, 13, Color("#fff0dc"))
 	if meta.save_failed:
 		draw_string(font, center + Vector2(-280, 121), "存檔失敗，請勿關閉遊戲", HORIZONTAL_ALIGNMENT_CENTER, 560, 11, Color("#f07b76"))
+
+
+func _draw_side(font: Font) -> void:
+	var center := size * 0.5
+	var accent := Color("#e9bc77")
+	draw_string(font, center + Vector2(-245, -140), world.current_room.title, HORIZONTAL_ALIGNMENT_CENTER, 490, 25, accent)
+	draw_string(font, center + Vector2(-245, -114), "金幣 %d  |  生命 %d/%d  |  %s" % [world.gold, player.combat.hp, player.combat.max_hp, "自由購買" if world.current_room.kind == "shop" else "選擇一項"], HORIZONTAL_ALIGNMENT_CENTER, 490, 13, Color("#e6c6ac"))
+	for i in range(world.side_options.size()):
+		var option: Dictionary = world.side_options[i]
+		var rect := side_card(i)
+		var block: String = world.side_block(i)
+		var tint := accent if block == "" else Color("#938697")
+		draw_rect(rect, Color("#372b3b") if block == "" else Color("#29232d"))
+		draw_rect(rect, tint, false, 1.5)
+		draw_string(font, rect.position + Vector2(12, 23), "%d / %s" % [i + 1, option.title], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, tint)
+		draw_string(font, rect.position + Vector2(12, 45), option.desc, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("#e6c6ac"))
+		draw_string(font, rect.position + Vector2(12, 67), block if block != "" else ("金幣 %d" % option.cost if option.cost > 0 else "免費"), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, tint)
+	draw_string(font, center + Vector2(-245, 105), world.side_notice, HORIZONTAL_ALIGNMENT_CENTER, 490, 12, accent)
+	var exit_rect := side_exit_rect()
+	draw_rect(exit_rect, Color("#393041"))
+	draw_rect(exit_rect, accent, false, 1.5)
+	draw_string(font, exit_rect.position + Vector2(0, 26), "返回路線／E", HORIZONTAL_ALIGNMENT_CENTER, exit_rect.size.x, 15, accent)

@@ -10,6 +10,7 @@ const Player := preload("res://player.gd")
 const TouchHUD := preload("res://touch_hud.gd")
 const Route := preload("res://room_route.gd")
 const Upgrades := preload("res://upgrades.gd")
+const SideRooms := preload("res://side_rooms.gd")
 const Meta := preload("res://meta_progress.gd")
 const THINGS := [
 	Rect2(0, 300, 1600, 60),
@@ -41,6 +42,12 @@ var route_history: Array[String] = []
 var room_depth := 1
 var chapter := 1
 var embers := 0
+var gold := 0
+var side_generator := SideRooms.new()
+var side_available := ""
+var side_options: Array[Dictionary] = []
+var side_history: Array[String] = []
+var side_notice := ""
 var room_width := 1600
 var room_rects: Array[Rect2] = []
 var terrain_bodies: Array[StaticBody2D] = []
@@ -110,6 +117,12 @@ func _begin_route() -> void:
 	route_seed = seed_override if seed_override >= 0 else int(randi())
 	current_room = route_generator.begin(route_seed)
 	reward_generator.begin(route_seed)
+	side_generator.begin(route_seed)
+	gold = 0
+	side_available = ""
+	side_options.clear()
+	side_history.clear()
+	side_notice = ""
 	reward_options.clear()
 	room_depth = 1
 	embers = 0
@@ -202,6 +215,8 @@ func select_route(index: int) -> bool:
 		return false
 	var room: Dictionary = route_options[index]
 	var remaining_hp: int = player.combat.hp
+	side_available = ""
+	side_options.clear()
 	route_history.append(String(room["title"]))
 	_enter_room(room, remaining_hp)
 	return true
@@ -213,6 +228,8 @@ func continue_chapter() -> bool:
 	if not can_continue():
 		return false
 	chapter = 2
+	side_generator.begin(route_seed ^ 0x6E5102)
+	side_available = ""
 	var next_room := route_generator.begin(route_seed ^ 0x6E5102, chapter)
 	route_history.append(String(next_room["title"]))
 	_enter_room(next_room, player.combat.hp)
@@ -252,10 +269,13 @@ func _lock_player() -> void:
 	hud.reset_controls()
 
 func _complete_room() -> void:
+	if run_state != "active":
+		return
 	_lock_player()
 	if single_room_mode:
 		run_state = "cleared"
 		return
+	gold += room_gold(current_room)
 	embers += int(current_room["embers"])
 	if meta_enabled:
 		meta.award(int(current_room["embers"]))
@@ -263,6 +283,7 @@ func _complete_room() -> void:
 	if room_depth >= Route.ROOM_COUNT:
 		run_state = "cleared"
 	else:
+		side_available = side_generator.kind_at(room_depth)
 		route_options = route_generator.next_options(room_depth)
 		if upgrades_enabled:
 			reward_options = reward_generator.offer(player.combat.weapon, player.combat.skill, player.combat.weapon_rank, player.combat.skill_rank)
@@ -283,6 +304,89 @@ func select_reward(index: int) -> bool:
 			player.combat.relics[item] = int(player.combat.relics.get(item, 0)) + 1
 	reward_options.clear()
 	run_state = "route"
+	hud.reset_controls()
+	hud.queue_redraw()
+	return true
+
+static func room_gold(room: Dictionary) -> int:
+	return 10 + 3 * room["points"].size() + (6 if room["kind"] in ["elite", "boss_elite"] else 0)
+
+func enter_side_room() -> bool:
+	if run_state != "route" or side_available == "":
+		return false
+	var kind := side_available
+	side_available = ""
+	var saved := route_options.duplicate()
+	side_options = side_generator.options(kind, player.combat)
+	side_notice = ""
+	side_history.append(kind)
+	_enter_room(side_generator.room(kind, room_depth), player.combat.hp)
+	route_options.assign(saved)
+	run_state = "side"
+	_lock_player()
+	hud.queue_redraw()
+	return true
+
+func side_block(index: int) -> String:
+	if run_state != "side" or index < 0 or index >= side_options.size():
+		return "無法使用"
+	var option := side_options[index]
+	if option.get("used", false):
+		return "已選擇"
+	if gold < int(option.cost):
+		return "金幣不足"
+	var combat = player.combat
+	if option.act == "heal" and combat.hp >= combat.max_hp:
+		return "生命已滿"
+	if option.act in ["blood", "trade"] and combat.hp <= int(option.amount):
+		return "生命不足"
+	if option.act == "weapon" and combat.weapon_rank >= 3:
+		return "已達上限"
+	if option.act == "skill" and (combat.skill == "" or combat.skill_rank >= 3):
+		return "無法強化"
+	return ""
+
+func select_side(index: int) -> bool:
+	if run_state != "side":
+		return false
+	side_notice = side_block(index)
+	if side_notice != "":
+		hud.queue_redraw()
+		return false
+	var option := side_options[index]
+	var combat = player.combat
+	gold -= int(option.cost)
+	match String(option.act):
+		"heal":
+			combat.hp = mini(combat.max_hp, combat.hp + int(option.amount))
+		"weapon":
+			combat.equip_weapon(combat.weapon)
+		"skill":
+			combat.equip_skill(combat.skill)
+		"relic", "blood":
+			if option.act == "blood":
+				combat.hp -= int(option.amount)
+			var item: String = option.item
+			combat.relics[item] = int(combat.relics.get(item, 0)) + 1
+		"gold":
+			gold += int(option.amount)
+		"trade":
+			combat.hp -= int(option.amount)
+			gold += 10
+	option["used"] = true
+	if current_room.kind != "shop":
+		for other in side_options:
+			other["used"] = true
+	side_notice = "完成"
+	hud.queue_redraw()
+	return true
+
+func leave_side_room() -> bool:
+	if run_state != "side":
+		return false
+	run_state = "route"
+	side_options.clear()
+	side_notice = ""
 	hud.reset_controls()
 	hud.queue_redraw()
 	return true
@@ -351,6 +455,7 @@ func _draw() -> void:
 	terrain_draw_count += 1
 	if chapter == 2:
 		TempleArt.floor_art(self, room_rects, room_width)
+		SideRooms.draw_prop(self, String(current_room.get("kind", "")))
 		return
 	for x in [60, 320, 750, 1200, 1500]:
 		var tex: Texture2D = TREE_A if int(x) % 3 == 0 else TREE_B
@@ -377,3 +482,5 @@ func _draw() -> void:
 					draw_texture_rect_region(TILES, Rect2(rect.position.x + column * 16, rect.position.y + row * 16, w, h), Rect2(80, 80, w * 2, h * 2), Color(0.55, 0.47, 0.66))
 	for x in [190, 590, 880, 1280, 1510]:
 		draw_texture_rect(STONE, Rect2(x - 10, 270, 20, 30), false, Color(0.75, 0.7, 0.82))
+
+	SideRooms.draw_prop(self, String(current_room.get("kind", "")))
