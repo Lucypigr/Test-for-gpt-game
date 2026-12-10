@@ -4,6 +4,8 @@ const ITEMS := {
 	"rapier": {"name": "墓穴刺劍", "kind": "WEAPON", "desc": "快速連擊|攻擊距離較長|單次傷害較低"},
 	"cleaver": {"name": "墓穴重刃", "kind": "WEAPON", "desc": "沉重斬擊|傷害較高|攻擊速度較慢"},
 	"blade": {"name": "灰燼劍", "kind": "WEAPON", "desc": "均衡傷害|均衡速度|均衡距離"},
+	"spear": {"name": "封印長槍", "kind": "WEAPON", "desc": "長距離直線刺擊|第 3 擊：破陣突刺|距離 102"},
+	"scythe": {"name": "幽冥戰鐮", "kind": "WEAPON", "desc": "大範圍斬擊|第 3 擊：雙向旋斬|距離 76"},
 	"flame": {"name": "灰燼波", "kind": "SKILL", "desc": "向前釋放火焰|傷害 42／距離 130|冷卻 5 秒"},
 	"nova": {"name": "幽冥爆發", "kind": "SKILL", "desc": "雙向範圍爆發|傷害 32／距離 86|冷卻 4 秒"},
 	"fang": {"name": "灰燼之牙", "kind": "RELIC", "desc": "近戰傷害 +20%|可重複疊加|本輪持續生效"},
@@ -21,7 +23,7 @@ func begin(seed_value: int) -> void:
 	rng.seed = seed_value ^ 0x41A5B0
 
 func offer(weapon: String, skill: String, weapon_rank: int = 1, skill_rank: int = 1) -> Array[String]:
-	var weapons: Array[String] = ["blade", "rapier", "cleaver"]
+	var weapons: Array[String] = ["blade", "rapier", "cleaver", "spear", "scythe"]
 	# The basic blade always has a replacement available. Other equipped gear can be improved.
 	if weapon != "blade" and weapon_rank < 3:
 		weapons = [weapon]

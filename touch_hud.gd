@@ -5,6 +5,7 @@ const ChineseFont := preload("res://ui_font_zh.gd")
 const MetaFont := preload("res://meta_font.gd")
 const BuildFont := preload("res://build_font.gd")
 const ChapterFont := preload("res://chapter_font.gd")
+const WeaponFont := preload("res://weapon_font.gd")
 const Meta := preload("res://meta_progress.gd")
 var zh_font: FontFile
 
@@ -22,7 +23,7 @@ var display_signature: Array = []
 
 func _ready() -> void:
 	zh_font = ChineseFont.create_font()
-	zh_font.fallbacks = [MetaFont.create_font(), BuildFont.create_font(), ChapterFont.create_font()]
+	zh_font.fallbacks = [MetaFont.create_font(), BuildFont.create_font(), ChapterFont.create_font(), WeaponFont.create_font()]
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	resized.connect(queue_redraw)
 	fps_label = Label.new()

@@ -2,6 +2,7 @@ extends CharacterBody2D
 
 const Combat := preload("res://combat.gd")
 const VFX := preload("res://skill_vfx.gd")
+const WeaponArt := preload("res://weapon_art.gd")
 
 const SPEED := 155.0
 const ACCEL := 1400.0
@@ -48,6 +49,7 @@ func _ready() -> void:
 	# Decode once at scene creation, never on the first skill press.
 	VFX.texture_for("flame")
 	VFX.texture_for("nova")
+	WeaponArt.warmup([IDLE,RUN,JUMP,FALL,DASH,ATTACK,HURT,DEATH])
 	collision_layer = 2
 	collision_mask = 1
 	var hitbox := CollisionShape2D.new()
@@ -142,8 +144,13 @@ func animation_sample() -> Array:
 	if combat.stage > 0:
 		var fraction: float = combat.elapsed / combat.attack_duration(combat.stage - 1)
 		# The fourth-to-fifth frame transition coincides with the real damage event.
-		var impact: float = float(Combat.WINDUP[combat.stage - 1]) / float(Combat.DURATIONS[combat.stage - 1])
+		var impact: float = combat.attack_windup_fraction(combat.stage - 1)
 		var frame := clampi(int(fraction / impact * 4.0), 0, 3) if not combat.struck else (4 if fraction < impact + (1.0 - impact) * 0.5 else 5)
+		if combat.weapon == "spear":
+			# A crouched forward lunge rather than the sword's overhead swing.
+			return [WeaponArt.body(RUN), [0, 1, 2, 3, 4, 5][frame], Vector2(83, 83)]
+		if combat.weapon == "scythe":
+			return [WeaponArt.body(ATTACK), frame, Vector2(70, 83)]
 		return [ATTACK, frame, Vector2(70, 83)]
 	if combat.dash_left > 0.0:
 		return [DASH, Art.progress(DASH, 1.0 - combat.dash_left / Combat.DASH_TIME), Vector2(66, 77)]
@@ -156,14 +163,19 @@ func animation_sample() -> Array:
 
 func _draw() -> void:
 	var sample := animation_sample()
+	var special := WeaponArt.supports(combat.weapon)
+	if special:
+		sample[0] = WeaponArt.body(sample[0])
 	var facing: float = combat.dash_dir if combat.dash_left > 0 else (combat.attack_dir if combat.stage > 0 else _facing)
 	if combat.dash_left > 0.0:
 		for i in range(3, 0, -1):
 			Art.draw_frame(self, sample[0], sample[1], facing, sample[2], 0.88, Color(0.78, 0.62, 1.0, 0.25 / i), Vector2(-i * 12, 0))
 	var tint := Color(1.0, 0.65, 0.62) if combat.hurt_left > 0.0 and int(combat.hurt_left * 24.0) % 2 == 0 else Color.WHITE
 	Art.draw_frame(self, sample[0], sample[1], facing, sample[2], 0.88, tint)
+	if special and not defeated:
+		WeaponArt.draw_weapon(self, combat, facing, tint)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(combat.attack_dir, 1))
-	if combat.stage > 0:
+	if combat.stage > 0 and not special:
 		var progress: float = combat.elapsed / combat.attack_duration(combat.stage - 1)
 		var swing := lerpf(-1.65, 1.45, progress)
 		var radius: float = combat.attack_reach(combat.stage - 1) - 4.0

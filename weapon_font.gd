@@ -1,0 +1,40 @@
+extends RefCounted
+# Noto Sans CJK TC subset, SIL OFL 1.1; see FONT-LICENSE.txt.
+const FONT_SIZE := 3604
+const FONT_DATA := [
+	"eNqlVwtUVGUe/9953HudocHU0TEELmCihqMSYWp5FEFEwTEHFK1Vx2FkJpiHM8MbEjULhHwgyGtAM1+glZZrWFiupaZpaprHyvW0tW2v3Xbr1H7Xvjmx/3uH",
+	"VrPO2dPZe8/9/u//9/v/v/v4rik72wThUA1K8KTMMKelfGr6BiCsGgBuzJw1S5hyaObXACyPV0n6fJM5tTizCOCu5WgX0s05KRffPXcCZcl/tsk8PvG1yeJA",
+	"AEayL19oWpCuXIUc3PU2DrzVafHs2qB5BkBdj/Jjdpslb9Q/kl3IB/FKtqOCdym+xPgklEfanf5SlR3OYvxFlAc6LaUe4OYjy+TiwLosTtv8tIJrKB8HUJ71",
+	"uH3+vqcgEfN/IeErxnzqG4OGYfzHUr5iKV8OeAB0KikfMDgqGPadiKuFy8If+gGUSikOrh/cmCfRz6db74OIvm7lGaUJRSUoIHRgnKrmJ8yJ/hEQrTwjZ7r9",
+	"QBlxclKU8jKzGdQ40QaFhHpuiDJLIZFJQ61WfVsYfxufbjKlw/TF8Y1GpaevRpqREUKZMSpa8WepQmBBmmUJYmNUA5DPlnFKPAMjUQrxCtBBaT+vuk3PYoan",
+	"+vm7FNtgTz+vgyTlQ9CF1kSYABMhCcbJXCLyAsyAPHDDCrAhPxrs4MfTA1NgPJ4l8mkEy399jGBFzom2McjPAB9GrEBNEbjQR4BF6GPBeDfKAiKbCQtQk4/2",
+	"QtR7fxVxu7/knY1WB/oIMEvW+ZEzI7cSuRI5g4Qz5FGI1IqyCyWbPHsopw29BPS3y75myIBMpCacxSajupU58xcZElCzUI72oT5UwUSsUrqE34UsT6Z+1Dmw",
+	"1iLkQvhCOS3yGIu9MCPNwDEWaYosS1KC3McMnHE2os5BKskzsJMLcJyHcgakybEm1AjYNRNqU+WIDJkP2WbJqzsPFiOdixbJR8ptQ1Sh7nhlqRQ7I6H3ydjd",
+	"staBa+yROywhN8q12uQKf39fBeyR+xdr4pNjrOi1UvYU5LvDJd8nFhxDa+GRETrlXv68Ir7+/uX1r79TrsWC1y17PnLFcqwLtVJWAcrkO84r3yMhTNLKhRD9",
+	"r1U13vFU+BCxtLIe1PnQKmErRCrVmI92qfOZ8kOvkJ9fgCHSkyhTFa4pvrDw1aAAdnG87R3H+eLvy9c0Gvv6AH4p7/mwbdK25NqB65/Ed+KdbyRliPStk96P",
+	"vz4YUCmAYZih89x+t9ni8s2cM/dxz7gFtvyiQotXsjwsRogj6sKixEhGjFKI0UrRoKJjw5R7HvjxDzc/VUeNhcmt28OiI3GOvrBY8kE4+VvYvSPUPWEjyTd3",
+	"A8cwrM5aUbfv7Rl57hW2jDyby+/wl810e8q8jny7X0icMDFpXOKExImC7CCMtvv9ninjx5eUlBgtksZodTvHjzEKEkDB4RMsgt9rybM5Ld4Cwb1SSHe78wtt",
+	"QobLapQ9pBoELEKYM1/or+JO/W+WOi7d5rJ5HdbfNiJud77X4rH7QMkw6gE6KrBaOoDVGqpr1FpIpvPeyqks/MT77e4ukJqGB3DYWFy8XGayglc8ptSqMnWi",
+	"5eZH+g0P1Y+qjOGDQ6aJHGulC+LpQrqRwo6K5zzNpaSGqAiQ7F6S8wEtJXqaRhaOb3n2ue7OAF14nQ4jc9LIKl4MvxZMYlu/r/9n/XVeRx6++Sf9Hss+c5uN",
+	"p7mpBNgaemgd9VCWDu1YvauouZz/iqi6yINNxMYTnl1Pu9eNrfDz1U+uq62MqLLXbbJFN5U2uOqLD9ceqtu5cffGQEPbzt3PbyHKBvKXGA2dy24kw9Rk1Xs0",
+	"kz3eWXmw4KTrleHk2aBVv54mVdAJkyYF1jzra6w8enTf2Y7LPL3n1GdOEh5BhrObOhsPNAX4Da64utKIQuczDZ5oYiPm89TMjdEEY8ZqXJRdTJnZqR3VXb6W",
+	"J7bvMphJSnAyt7zL8Yb/0y29G48/c5zXia/dvFufTZ44wQW/Isv01E6HppFwzkWHP0KNpqktpYGCrSVHzhz+dv8PfNBxSazg9i86NKfdfuQtQ+m+yUTjfoE/",
+	"+92lkcTOiW8Gi/VZ9ChXf0zdzJGeY3rac5L0sLTvLT1N5ShfTZPup1xU+7qu4pbVJ6/u+3vLlzxtPXeABJzvkrZgNLflhFoE8iJLTwUb9WQARwIxkXTezav6",
+	"rHjKPkBVi1oqtzsaKj/v/erypRsXUv81/a+Pbdne2t0cuP9g7CXT+Y49Bh15RPxOH7xG42b9GHuRRonX6Ptc4CO1OP7dYBzb+tGDW9ferw4OmC0CWzVVTSdR",
+	"q170Tw36WRKl+lj0J3NBP81FVRKq6GjVZ6J/IqcTvxan6Q8XvrZsVyFP57GNR7f0bn6dn8w+vWj9kjVL+eDwVFHNLqXhYyfQiiVtFdsLG4rJ+hOE+e44GfE+",
+	"TSSDjWSprWnnjgMdAfpoFx18Yw4ReHHYe9TLHuvyduf2LO8aTgtFXt9Y1OTZ6uWDBpamXOV+INncamp4NIe6PK2VHa4tpeTpg6evtJEpPBlL2dGahl3RhOOI",
+	"ZcwHZEowjK3uqnrhib287rKgaZ22KfdYwPBUb+W18lM8yWnSr80pm1q5+Ei5IXC080rgLE/vE0/qLWNSjGnzG8vaV2wqb2ttb29r55d+cq+GvsLR+Mfb0snb",
+	"H651rvZUeoe3P7m7rHk1f55AI3mYDLlHVIlVp6mTW7O3/FBl19wKQ7Ov2dm4iqctwelsck28NymqtpeGudWkmyO6cyzVxWv2Hjux/M2FL47SmP/YedggPk9j",
+	"9VUur6WogE9my7u9h0sOLER0no7H29w8VZkJm2Vc9EU6HbiIDMwy5l5n87LmzV7iaFkTKNlWdai75/jBEzw1nSJbr9Ctp4mZe3nB69lHC5raO3e0bntk/+xz",
+	"1rM8YYi6940lJIwOPEOS3hQiO3Zv7wrs42kejdFfyUph6XQVkjjNlXTu9CL9haz0OM2FdE6H+1dGM1gUwkZtHqG+OEiMkZn3B/1YOeTfehw2DwYtw3C6QYao",
+	"uIQHl5VsIvv1bfO1fFPdc3VR2vbYSC1LWNUFLY2cQyK1VDFSo13RfcZgf2nBMS1RfPkO9bEvHH7+VS2b1rnqw6hOoqnbHdG9v35Te3RtR+3u2k7+6XLbhiI/",
+	"hbqiCG+NlqSSYVyVrWJlledkkWFXz95Lu84sidVo2Z37d7zY+TIvjrwYZNnWgy0vNb2U0mbQhvazPH4v8/BLx6XOysyGBGuZtxCm5XttBTDNbnHlQwKODkgo",
+	"sLgskFBo8btgmrzzlb6XKojC3dAoaOnXKFEThnv7IbizZfqOAKNMQVqD2qGgclhXrsDL78DXuNftdP1fM4791YwGrMaIM74qV8XgPilUnwZGYAwjz8WDSv4O",
+	"9936U0B7Ku4AbseSLGNJlrEky1iSZSzJMpbkO3L051F65D+SPMC/FohBJEkQCQz+5nz/U5hsiYFY5amf/yFuRcp/PWMgHuLwQp//AAE6PrE=",
+]
+
+static func create_font() -> FontFile:
+	var font := FontFile.new()
+	font.data = Marshalls.base64_to_raw("".join(FONT_DATA)).decompress(FONT_SIZE, FileAccess.COMPRESSION_DEFLATE)
+	font.allow_system_fallback = false
+	return font

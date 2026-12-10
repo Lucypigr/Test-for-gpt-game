@@ -8,6 +8,10 @@ const DASH_TIME := 0.16
 const DASH_COOLDOWN := 0.42
 const DASH_SPEED := 460.0
 const VFX := preload("res://skill_vfx.gd")
+const WEAPON_PROFILES := {
+	"spear": {"duration": [0.28, 0.28, 0.42], "windup": [0.30, 0.30, 0.36], "reach": [67.0, 74.0, 102.0], "damage": [10, 13, 29]},
+	"scythe": {"duration": [0.32, 0.35, 0.48], "windup": [0.30, 0.32, 0.36], "reach": [55.0, 61.0, 76.0], "damage": [17, 20, 32]}
+}
 
 var player: CharacterBody2D
 var max_hp := 100
@@ -36,15 +40,28 @@ var skill_origin := Vector2.ZERO
 var skill_effect := ""
 
 func attack_duration(index: int) -> float:
+	if WEAPON_PROFILES.has(weapon):
+		return WEAPON_PROFILES[weapon].duration[index]
 	return float(DURATIONS[index]) * (0.72 if weapon == "rapier" else (1.42 if weapon == "cleaver" else 1.0))
 
 func attack_reach(index: int) -> float:
+	if WEAPON_PROFILES.has(weapon):
+		return WEAPON_PROFILES[weapon].reach[index]
 	return float(REACH[index]) + (16.0 if weapon == "rapier" else (8.0 if weapon == "cleaver" else 0.0))
+
+func attack_windup_fraction(index: int) -> float:
+	if WEAPON_PROFILES.has(weapon):
+		return WEAPON_PROFILES[weapon].windup[index]
+	return float(WINDUP[index]) / float(DURATIONS[index])
+
+func attack_radial(index: int) -> bool:
+	return weapon == "scythe" and index == 2
 
 func attack_damage(index: int) -> int:
 	var multiplier := 0.78 if weapon == "rapier" else (1.65 if weapon == "cleaver" else 1.0)
 	var finish := 1.0 + 0.4 * int(relics.get("edge", 0)) if index == 2 else 1.0
-	return maxi(1, roundi(float(DAMAGE[index]) * multiplier * (1.0 + 0.2 * int(relics.get("fang", 0))) * (1.0 + 0.10 * permanent_damage_level) * (1.0 + 0.20 * (weapon_rank - 1)) * finish))
+	var base_damage := float(WEAPON_PROFILES[weapon].damage[index]) if WEAPON_PROFILES.has(weapon) else float(DAMAGE[index]) * multiplier
+	return maxi(1, roundi(base_damage * (1.0 + 0.2 * int(relics.get("fang", 0))) * (1.0 + 0.10 * permanent_damage_level) * (1.0 + 0.20 * (weapon_rank - 1)) * finish))
 
 func dash_interval() -> float:
 	return DASH_COOLDOWN * pow(0.8, int(relics.get("feather", 0)))
@@ -124,7 +141,7 @@ func tick(dt: float, attack: bool, dash: bool, axis: float, facing: float, cast:
 			queued = true
 	if stage > 0:
 		elapsed += dt
-		if not struck and elapsed >= float(WINDUP[stage - 1]) * attack_duration(stage - 1) / float(DURATIONS[stage - 1]):
+		if not struck and elapsed >= attack_windup_fraction(stage - 1) * attack_duration(stage - 1):
 			struck = true
 			_strike()
 		if elapsed >= attack_duration(stage - 1):
@@ -143,7 +160,8 @@ func _begin(next: int, facing: float) -> void:
 	attack_dir = facing
 
 func _strike() -> void:
-	if _hit_targets(attack_reach(stage - 1), attack_damage(stage - 1), attack_dir, false, 25.0, 85.0 + stage * 22.0):
+	var height := 22.0 if weapon == "spear" else 25.0
+	if _hit_targets(attack_reach(stage - 1), attack_damage(stage - 1), attack_dir, attack_radial(stage - 1), height, 85.0 + stage * 22.0):
 		hitstop = 0.045 if stage < 3 else 0.07
 		skill_cooldown = maxf(0.0, skill_cooldown - 0.3 * int(relics.get("echo", 0)))
 

@@ -17,7 +17,7 @@ func check(ok: bool, message: String) -> void:
 
 func _run() -> void:
 	var font := ChineseFont.create_font()
-	font.fallbacks = [preload("res://meta_font.gd").create_font(), preload("res://build_font.gd").create_font()]
+	font.fallbacks = [preload("res://meta_font.gd").create_font(), preload("res://build_font.gd").create_font(), preload("res://chapter_font.gd").create_font(), preload("res://weapon_font.gd").create_font()]
 	check(font.data.size() == ChineseFont.FONT_SIZE and font.get_font_name() == "Ashbound UI TC", "embedded font decompresses and loads")
 	var strings: Array[String] = ["灰燼之誓", "墓穴守衛／第 2 階段", "選擇強化", "選擇前進路線", "你已陣亡", "冒險通關", "A/D 移動  空白鍵 跳躍  J 攻擊  K 衝刺  L 技能", "房間 3/4 | 餘燼 10"]
 	for item in Upgrades.ITEMS.values():
