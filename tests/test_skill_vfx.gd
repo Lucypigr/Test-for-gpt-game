@@ -18,14 +18,14 @@ func frames(n: int) -> void:
 		await physics_frame
 
 func _run() -> void:
-	for effect in ["flame", "nova"]:
+	for effect in ["flame", "nova", "frost", "thunder", "brand"]:
 		var tex := VFX.texture_for(effect)
-		check(tex != null and tex.get_width() == 112 * VFX.FRAME_COUNT, effect + " decodes valid 14-frame sheet")
+		check(tex != null and tex.get_width() == VFX.FRAME_WIDTH * VFX.FRAME_COUNT, effect + " decodes valid 14-frame sheet")
 		check(VFX.texture_for(effect) == tex, effect + " reuses cached texture")
 		var img := tex.get_image()
-		var first := img.get_region(Rect2i(0,0,112,img.get_height()))
-		var middle := img.get_region(Rect2i(112*6,0,112,img.get_height()))
-		var last := img.get_region(Rect2i(112*13,0,112,img.get_height()))
+		var first := img.get_region(Rect2i(0,0,VFX.FRAME_WIDTH,img.get_height()))
+		var middle := img.get_region(Rect2i(VFX.FRAME_WIDTH*6,0,VFX.FRAME_WIDTH,img.get_height()))
+		var last := img.get_region(Rect2i(VFX.FRAME_WIDTH*13,0,VFX.FRAME_WIDTH,img.get_height()))
 		check(first.get_used_rect().has_area() and middle.get_used_rect().has_area(), effect + " visible frames")
 		check(first.get_data() != middle.get_data(), effect + " genuinely animated frames")
 		check(not last.get_used_rect().has_area(), effect + " fades out")

@@ -204,17 +204,7 @@ static func _draw_spear(node: Node2D, c, p: float, hit: float, tint: Color) -> v
 	node.draw_colored_polygon(PackedVector2Array([end-side*6,end+dir*17,end+side*6,end-dir*5]), Color("#284a59")*tint)
 	node.draw_colored_polygon(PackedVector2Array([end-side*4,end+dir*15,end+side*3,end]), Color("#c1f7ea")*tint)
 	node.draw_line(end,end+dir*13,Color("#fff9da")*tint,1)
-	if c.stage > 0 and c.struck:
-		var fade := clampf(1.0-(p-hit)/(1-hit),0,1)
-		var reach: float = c.attack_reach(c.stage-1)
-		var w := 9.0 if c.stage==3 else 5.0
-		var tip := Vector2(reach,angle*15-6)
-		node.draw_colored_polygon(PackedVector2Array([Vector2(12,-6-w),tip+Vector2(0,-1),Vector2(12,-6+w),Vector2(26,-6)]),Color(0.20,0.86,0.85,fade*0.65))
-		node.draw_line(Vector2(16,-6),tip,Color(0.87,1,0.95,fade),2)
-		for i in range(5 if c.stage==3 else 3):
-			var x := reach*(0.4+i*0.10)
-			var y := float((i%2)*2-1)*(4+i)
-			node.draw_line(Vector2(x-8,y-6),Vector2(x+3,y-6),Color(0.59,0.95,0.9,fade*0.9),1)
+
 
 static func _draw_scythe(node: Node2D, c, p: float, hit: float, tint: Color) -> void:
 	var angle := -1.10
@@ -236,25 +226,6 @@ static func _draw_scythe(node: Node2D, c, p: float, hit: float, tint: Color) -> 
 	node.draw_colored_polygon(blade,Color("#51315f")*tint)
 	node.draw_polyline(PackedVector2Array([end+dir*9,end+dir*14+side*12,end+dir*6+side*27,end-dir*5+side*34]),Color("#e0c7ff")*tint,3)
 	node.draw_line(end,end+dir*10+side*8,Color("#fff0fb")*tint,1)
-	if c.stage > 0 and c.struck:
-		var fade := clampf(1.0-(p-hit)/(1-hit),0,1)
-		var radius: float = c.attack_reach(c.stage-1)
-		if c.stage==3:
-			var outer := PackedVector2Array()
-			var inner := PackedVector2Array()
-			for i in range(33):
-				var v := Vector2.from_angle(float(i)*TAU/32)
-				outer.append(Vector2(v.x*radius,v.y*24))
-				inner.append(Vector2(v.x*(radius-3),v.y*21))
-			node.draw_polyline(outer,Color(0.67,0.28,0.95,fade*0.65),8)
-			node.draw_polyline(inner,Color(0.98,0.88,1,fade),2)
-			for i in range(12):
-				var d := Vector2.from_angle(i*TAU/12+p)
-				node.draw_line(Vector2(d.x*(radius-12),d.y*19),Vector2(d.x*(radius+5),d.y*27),Color(0.91,0.69,1,fade),2)
-		else:
-			node.draw_arc(Vector2.ZERO,radius,angle-0.75,angle+0.78,24,Color(0.73,0.30,0.9,fade*0.78),7)
-			node.draw_arc(Vector2.ZERO,radius-2,angle-0.65,angle+0.64,24,Color(0.98,0.85,1,fade),2)
-
 
 # Original weapon silhouettes aligned to the existing swordless CC0 hero poses.
 static func _draw_dagger(node: Node2D, c, p: float, hit: float, tint: Color) -> void:
@@ -273,13 +244,7 @@ static func _draw_dagger(node: Node2D, c, p: float, hit: float, tint: Color) -> 
 	node.draw_line(hilt-side*5,hilt+side*5,Color("#e7bf76")*tint,3)
 	node.draw_colored_polygon(PackedVector2Array([hilt-side*4,tip, hilt+side*4,hilt-dir*2]),Color("#66818f")*tint)
 	node.draw_colored_polygon(PackedVector2Array([hilt-side*2,tip,hilt+side*1]),Color("#e5f8f4")*tint)
-	if c.stage>0 and c.struck:
-		var fade := clampf(1.0-(p-hit)/(1-hit),0,1)
-		var reach: float = c.attack_reach(c.stage-1)
-		for i in range(3 if c.stage==3 else 2):
-			var y := -8.0+i*7
-			node.draw_line(Vector2(9,y),Vector2(reach,y-3),Color(0.25,0.94,0.81,fade*0.78),4)
-			node.draw_line(Vector2(14,y),Vector2(reach,y-3),Color(0.95,1,0.91,fade),1)
+
 
 static func _draw_hammer(node: Node2D, c, p: float, hit: float, tint: Color) -> void:
 	var grip := Vector2(4,-4)
@@ -298,14 +263,3 @@ static func _draw_hammer(node: Node2D, c, p: float, hit: float, tint: Color) -> 
 	node.draw_colored_polygon(PackedVector2Array([end-dir*5-side*11,end+dir*10-side*11,end+dir*10+side*11,end-dir*5+side*11]),Color("#8c7769")*tint)
 	node.draw_line(end+dir*8-side*11,end+dir*8+side*11,Color("#ffbd72")*tint,3)
 	node.draw_line(end-dir*4-side*7,end+dir*9-side*7,Color("#d6c6a1")*tint,2)
-	if c.stage>0 and c.struck:
-		var fade := clampf(1.0-(p-hit)/(1-hit),0,1)
-		var reach: float = c.attack_reach(c.stage-1)
-		if c.stage==3:
-			node.draw_line(Vector2(-reach,12),Vector2(reach,12),Color(1,0.45,0.12,fade),4)
-			for i in range(-4,5):
-				var x := reach*i/4.0
-				node.draw_colored_polygon(PackedVector2Array([Vector2(x-5,12),Vector2(x,12-22*fade),Vector2(x+5,12)]),Color(1,0.65,0.24,fade*0.85))
-		else:
-			node.draw_arc(Vector2.ZERO,reach,-0.95,0.85,18,Color(1,0.47,0.16,fade*0.8),8)
-			node.draw_arc(Vector2.ZERO,reach,-0.8,0.72,18,Color(1,0.9,0.6,fade),2)

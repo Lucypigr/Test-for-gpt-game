@@ -2,6 +2,7 @@ extends CharacterBody2D
 
 const Combat := preload("res://combat.gd")
 const VFX := preload("res://skill_vfx.gd")
+const MeleeVFX := preload("res://melee_vfx.gd")
 const ElementVFX := preload("res://element_vfx.gd")
 const WeaponArt := preload("res://weapon_art.gd")
 
@@ -175,14 +176,7 @@ func _draw() -> void:
 	Art.draw_frame(self, sample[0], sample[1], facing, sample[2], 0.88, tint)
 	if special and not defeated:
 		WeaponArt.draw_weapon(self, combat, facing, tint)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2(combat.attack_dir, 1))
-	if combat.stage > 0 and not special:
-		var progress: float = combat.elapsed / combat.attack_duration(combat.stage - 1)
-		var swing := lerpf(-1.65, 1.45, progress)
-		var radius: float = combat.attack_reach(combat.stage - 1) - 4.0
-		draw_arc(Vector2(9, 0), radius, swing - 0.85, swing + 0.30, 16, Color(0.40, 0.88, 0.98, 0.6) if combat.weapon == "rapier" else (Color(0.95, 0.25, 0.35, 0.68) if combat.weapon == "cleaver" else Color(0.95, 0.65, 0.34, 0.48)), 7.0, true)
-		draw_arc(Vector2(9, 0), radius, swing - 0.65, swing + 0.20, 16, Color("#ffecd0"), 2.0, true)
-	draw_set_transform(Vector2.ZERO)
+	MeleeVFX.draw_attack(self, combat)
 	if combat.skill_flash > 0.0:
 		if ElementVFX.supports(combat.skill_effect):
 			ElementVFX.draw_effect(self, combat.skill_effect, combat.skill_flash, to_local(combat.skill_origin), combat.skill_dir)
