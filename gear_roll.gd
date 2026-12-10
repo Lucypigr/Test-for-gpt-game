@@ -23,7 +23,7 @@ func begin(seed_value: int) -> void:
 func roll(kind: String, elite: bool, chapter: int, minimum: int = 0) -> Dictionary:
 	if kind not in ["WEAPON", "SKILL"]:
 		return {}
-	var chance := rng.randi_range(1, 100) + (8 if elite else 0) + (4 if chapter == 2 else 0)
+	var chance := rng.randi_range(1, 100) + (8 if elite else 0) + 4 * (chapter - 1)
 	var grade := 3 if chance >= 98 else (2 if chance >= 83 else (1 if chance >= 51 else 0))
 	grade = maxi(grade, clampi(minimum, 0, 3))
 	var pool: Array = (WEAPON if kind == "WEAPON" else SKILL).duplicate()

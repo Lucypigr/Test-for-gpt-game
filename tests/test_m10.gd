@@ -156,9 +156,9 @@ func _run() -> void:
 	check(boss.hp==before-5 and boss.state==Priest.State.WINDUP, "priest is damageable but resists stun lock")
 	boss.receive_hit(999,1,0)
 	await frames(5)
-	check(world.run_state=="cleared" and world.chapter==2 and not world.can_continue(), "final priest ends both chapters")
+	check(world.run_state=="cleared" and world.chapter==2 and world.can_continue(), "priest victory opens chapter three")
 	check(world.route_history.size()==8,"eight rooms recorded")
-	check(not world.continue_chapter(),"no third chapter beyond final victory")
+	check(world.continue_chapter() and world.chapter==3,"third chapter opens after priest victory")
 	var font=world.hud.zh_font
 	var missing:=""
 	var labels:="第 2 章封印祭司封印殿入口深淵王座封印之門幽暗長廊封印之室沉寂石殿深淵祭壇血色石殿幽冥王座第一章通關保留裝備與生命，前往封印殿第二章／C"
@@ -166,6 +166,8 @@ func _run() -> void:
 		if not font.has_char(ch.unicode_at(0)):
 			missing+=ch
 	check(missing.is_empty(),"all new Traditional Chinese labels render: "+missing)
+	world.player.receive_damage(999)
+	await frames(4)
 	world.restart_run()
 	await frames(6)
 	check(world.chapter==1 and world.room_depth==1 and world.embers==0 and c.relics.is_empty() and c.weapon_rank==1, "retry fully resets chapter and run build")

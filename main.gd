@@ -5,6 +5,9 @@ const HexEnemy := preload("res://hex_enemy.gd")
 const FlyingEye := preload("res://flying_eye.gd")
 const Boss := preload("res://boss.gd")
 const SealBoss := preload("res://seal_boss.gd")
+const ForgeBoss := preload("res://forge_boss.gd")
+const ShieldGuard := preload("res://shield_guard.gd")
+const ForgeArt := preload("res://forge_art.gd")
 const TempleArt := preload("res://temple_art.gd")
 const Player := preload("res://player.gd")
 const TouchHUD := preload("res://touch_hud.gd")
@@ -170,12 +173,14 @@ func _spawn_enemies() -> void:
 	for i in range(points.size()):
 		var enemy: CharacterBody2D
 		if kind.begins_with("boss"):
-			enemy = SealBoss.new() if chapter == 2 else Boss.new()
+			enemy = ForgeBoss.new() if chapter == 3 else (SealBoss.new() if chapter == 2 else Boss.new())
 			enemy.elite = kind == "boss_elite"
 			boss = enemy
-		elif not training_mode and (room_depth >= 2 or chapter == 2) and i == points.size() - 1:
+		elif not training_mode and chapter == 3 and i == 0:
+			enemy = ShieldGuard.new()
+		elif not training_mode and (room_depth >= 2 or chapter >= 2) and i == points.size() - 1:
 			enemy = HexEnemy.new()
-		elif not training_mode and (room_depth == 3 or chapter == 2) and i == 1:
+		elif not training_mode and (room_depth == 3 or chapter >= 2) and i == 1:
 			enemy = FlyingEye.new()
 		else:
 			enemy = Dummy.new()
@@ -227,15 +232,16 @@ func select_route(index: int) -> bool:
 	return true
 
 func can_continue() -> bool:
-	return run_state == "cleared" and chapter == 1 and room_depth == Route.ROOM_COUNT and not single_room_mode and not meta_open
+	return run_state == "cleared" and chapter < Route.CHAPTER_COUNT and room_depth == Route.ROOM_COUNT and not single_room_mode and not meta_open
 
 func continue_chapter() -> bool:
 	if not can_continue():
 		return false
-	chapter = 2
-	side_generator.begin(route_seed ^ 0x6E5102)
+	chapter += 1
+	var chapter_seed := route_seed ^ (0x6E5102 if chapter == 2 else 0xF031CE)
+	side_generator.begin(chapter_seed)
 	side_available = ""
-	var next_room := route_generator.begin(route_seed ^ 0x6E5102, chapter)
+	var next_room := route_generator.begin(chapter_seed, chapter)
 	route_history.append(String(next_room["title"]))
 	_enter_room(next_room, player.combat.hp)
 	return true
@@ -445,6 +451,9 @@ func _update_parallax() -> void:
 	grave_layer.position.x = view_left * 0.37
 
 func _draw_sky() -> void:
+	if chapter == 3:
+		ForgeArt.sky(sky_layer)
+		return
 	if chapter == 2:
 		TempleArt.sky(sky_layer)
 		return
@@ -452,6 +461,9 @@ func _draw_sky() -> void:
 	sky_layer.draw_texture_rect(SKY, Rect2(0, -14, 640, 374), false, Color(0.95, 0.65, 0.68) if current_room.get("kind") in ["elite", "boss_elite", "boss"] else Color(0.82, 0.82, 0.90))
 
 func _draw_mountains() -> void:
+	if chapter == 3:
+		ForgeArt.depth(mountain_layer)
+		return
 	if chapter == 2:
 		TempleArt.depth(mountain_layer)
 		return
@@ -459,6 +471,9 @@ func _draw_mountains() -> void:
 		mountain_layer.draw_texture_rect(MOUNTAINS, Rect2(i * 300, 38, 300, 280), false, Color(0.76, 0.76, 0.88))
 
 func _draw_graveyard() -> void:
+	if chapter == 3:
+		ForgeArt.columns(grave_layer)
+		return
 	if chapter == 2:
 		TempleArt.columns(grave_layer)
 		return
@@ -467,6 +482,10 @@ func _draw_graveyard() -> void:
 
 func _draw() -> void:
 	terrain_draw_count += 1
+	if chapter == 3:
+		ForgeArt.floor_art(self, room_rects, room_width)
+		SideRooms.draw_prop(self, String(current_room.get("kind", "")))
+		return
 	if chapter == 2:
 		TempleArt.floor_art(self, room_rects, room_width)
 		SideRooms.draw_prop(self, String(current_room.get("kind", "")))
