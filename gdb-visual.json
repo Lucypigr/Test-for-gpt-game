@@ -10,6 +10,8 @@
  {"op":"key","key":"k","ms":80},
  {"op":"key","key":"d","ms":950},
  {"op":"screenshot"},
+ {"op":"key","key":"d","ms":3000},
+ {"op":"screenshot"},
  {"op":"key","key":"F10","ms":80},
  {"op":"wait","ms":800},
  {"op":"screenshot"},

@@ -5,11 +5,11 @@ static func sky(layer: Node2D, atlas: Texture2D) -> void:
 	layer.draw_texture_rect_region(atlas, Rect2(0, 0, 640, 360), Rect2(0, 0, 1280, 720))
 
 static func depth(layer: Node2D, atlas: Texture2D) -> void:
-	for i in range(-1, 11):
+	for i in range(-1, 15):
 		layer.draw_texture_rect_region(atlas, Rect2(i * 320, 0, 320, 300), Rect2(0, 720, 640, 600))
 
 static func columns(layer: Node2D, atlas: Texture2D) -> void:
-	for i in range(-1, 11):
+	for i in range(-1, 15):
 		layer.draw_texture_rect_region(atlas, Rect2(i * 320, 0, 320, 300), Rect2(640, 720, 640, 600))
 
 static func floor_art(layer: Node2D, tiles: Texture2D, rects: Array[Rect2]) -> void:

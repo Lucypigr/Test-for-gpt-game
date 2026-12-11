@@ -44,7 +44,7 @@ func _draw() -> void:
 		detail = "第 %d 章  |  房間 %d / 4  |  生命 %d / %d" % [d.chapter,d.room_depth,d.hp,d.max_hp]
 	draw_string(font,Vector2(0,275),"重開冒險，保留永久強化" if confirm_new else detail,HORIZONTAL_ALIGNMENT_CENTER,size.x,12,Color("#e8c3a6"))
 	draw_string(font,Vector2(0,299),"戰鬥房間：重新開始本房間",HORIZONTAL_ALIGNMENT_CENTER,size.x,11,Color("#c9b3b9"))
-	draw_string(font,Vector2(0,326),status if status != "" else "M19  /  自動保存",HORIZONTAL_ALIGNMENT_CENTER,size.x,10,Color("#dca78f"))
+	draw_string(font,Vector2(0,326),status if status != "" else "M20  /  自動保存",HORIZONTAL_ALIGNMENT_CENTER,size.x,10,Color("#dca78f"))
 
 func _button(r: Rect2, label: String, enabled: bool) -> void:
 	draw_rect(r,Color("#34283d") if enabled else Color("#24212a"))
@@ -90,6 +90,7 @@ func _launch(resume: bool) -> void:
 	var world = Main.instantiate()
 	world.checkpoint_enabled = true
 	world.expedition_enabled = not resume or checkpoint.data.get("expedition",false)
+	world.expedition_version = checkpoint.data.get("expedition_version",1) if resume else 2
 	world.checkpoint = checkpoint
 	if resume:
 		world.resume_data = checkpoint.data.duplicate(true)

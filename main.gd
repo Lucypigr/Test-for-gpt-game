@@ -59,6 +59,8 @@ var side_notice := ""
 var room_width := 1600
 # New runs launched from the title use survey maps; old checkpoints retain their original layout.
 var expedition_enabled := false
+var expedition_version := 1
+var chosen_exit := -1
 var expedition: Expedition
 var room_rects: Array[Rect2] = []
 var terrain_bodies: Array[StaticBody2D] = []
@@ -161,7 +163,7 @@ func _build_terrain() -> void:
 	expedition = null
 	if expedition_enabled and current_room.kind in ["entrance", "combat", "elite"]:
 		expedition = Expedition.new()
-		expedition.generate(route_seed, chapter, current_room)
+		expedition.generate(route_seed, chapter, current_room, expedition_version)
 		room_width = expedition.width
 		room_rects.assign(expedition.rects)
 	elif int(current_room["layout"]) == -1:
@@ -230,6 +232,7 @@ func _remove_enemies() -> void:
 func _enter_room(room: Dictionary, carry_hp: int) -> void:
 	_remove_enemies()
 	current_room = room
+	chosen_exit = -1
 	room_depth = int(room["depth"])
 	route_options.clear()
 	_build_terrain()
@@ -245,6 +248,8 @@ func _enter_room(room: Dictionary, carry_hp: int) -> void:
 
 func select_route(index: int) -> bool:
 	if run_state != "route" or index < 0 or index >= route_options.size():
+		return false
+	if chosen_exit >= 0 and index != chosen_exit:
 		return false
 	var room: Dictionary = route_options[index]
 	var remaining_hp: int = player.combat.hp
@@ -378,11 +383,13 @@ func enter_side_room() -> bool:
 	var kind := side_available
 	side_available = ""
 	var saved := route_options.duplicate()
+	var saved_exit := chosen_exit
 	side_options = side_generator.options(kind, player.combat)
 	side_notice = ""
 	side_history.append(kind)
 	_enter_room(side_generator.room(kind, room_depth), player.combat.hp)
 	route_options.assign(saved)
+	chosen_exit = saved_exit
 	run_state = "side"
 	_lock_player()
 	_save_checkpoint()
@@ -481,7 +488,22 @@ func expedition_interact() -> bool:
 		queue_redraw()
 		hud.queue_redraw()
 		return true
+	if expedition.near_merchant(player.position):
+		if gold < 10 or player.combat.hp >= player.combat.max_hp:
+			return false
+		gold -= 10
+		player.combat.hp = mini(player.combat.max_hp,player.combat.hp+25)
+		expedition.merchant_used = true
+		queue_redraw()
+		hud.queue_redraw()
+		return true
+	if expedition.near_elite_exit(player.position):
+		chosen_exit = 1
+		_complete_room()
+		return true
 	if expedition.near_exit(player.position):
+		if expedition.version >= 2:
+			chosen_exit = 0
 		# A gate is a real point of departure: fighting every enemy is optional.
 		_complete_room()
 		return true
@@ -542,7 +564,7 @@ func _draw_mountains() -> void:
 	if chapter == 2:
 		TempleArt.depth(mountain_layer)
 		return
-	for i in range(-1, 5):
+	for i in range(-1, 7):
 		mountain_layer.draw_texture_rect(MOUNTAINS, Rect2(i * 300, 38, 300, 280), false, Color(0.76, 0.76, 0.88))
 
 func _draw_graveyard() -> void:
@@ -552,7 +574,7 @@ func _draw_graveyard() -> void:
 	if chapter == 2:
 		TempleArt.columns(grave_layer)
 		return
-	for i in range(-1, 5):
+	for i in range(-1, 7):
 		grave_layer.draw_texture_rect(GRAVEYARD, Rect2(i * 576, 132, 576, 184.5), false, Color(0.85, 0.84, 0.96))
 
 func _draw() -> void:
@@ -601,7 +623,7 @@ func _draw() -> void:
 
 func _snapshot() -> Dictionary:
 	var c = player.combat
-	return {"state":run_state,"expedition":expedition_enabled,"chapter":chapter,"room_depth":room_depth,"room":current_room,
+	return {"state":run_state,"expedition":expedition_enabled,"expedition_version":expedition_version,"chosen_exit":chosen_exit,"chapter":chapter,"room_depth":room_depth,"room":current_room,
 		"route_seed":route_seed,"route_rng":route_generator.rng.state,"reward_rng":reward_generator.rng.state,
 		"gear_rng":gear_generator.rng.state,"side_rng":side_generator.rng.state,"side_kinds":side_generator.kinds,
 		"routes":route_options,"history":route_history,"side_available":side_available,
@@ -623,6 +645,7 @@ func _save_checkpoint() -> bool:
 
 func _restore_run(d: Dictionary) -> void:
 	expedition_enabled = d.get("expedition",false)
+	expedition_version = d.get("expedition_version",1)
 	chapter = d.chapter
 	route_seed = d.route_seed
 	route_generator.begin(route_seed,chapter)
@@ -652,6 +675,7 @@ func _restore_run(d: Dictionary) -> void:
 	c.weapon_roll = d.weapon_roll.duplicate(true)
 	c.skill_roll = d.skill_roll.duplicate(true)
 	_enter_room(d.room.duplicate(true), d.hp)
+	chosen_exit = d.get("chosen_exit",-1)
 	route_options.assign(d.routes)
 	run_state = d.state
 	if run_state != "active":
