@@ -12,6 +12,7 @@ const TempleArt := preload("res://temple_art.gd")
 const Player := preload("res://player.gd")
 const TouchHUD := preload("res://touch_hud.gd")
 const Route := preload("res://room_route.gd")
+const Expedition := preload("res://expedition.gd")
 const GearRoll := preload("res://gear_roll.gd")
 const Upgrades := preload("res://upgrades.gd")
 const SideRooms := preload("res://side_rooms.gd")
@@ -56,6 +57,9 @@ var side_options: Array[Dictionary] = []
 var side_history: Array[String] = []
 var side_notice := ""
 var room_width := 1600
+# New runs launched from the title use survey maps; old checkpoints retain their original layout.
+var expedition_enabled := false
+var expedition: Expedition
 var room_rects: Array[Rect2] = []
 var terrain_bodies: Array[StaticBody2D] = []
 var enemies: Array[CharacterBody2D] = []
@@ -154,7 +158,13 @@ func _build_terrain() -> void:
 	terrain_bodies.clear()
 	room_width = int(current_room["width"])
 	room_rects.clear()
-	if int(current_room["layout"]) == -1:
+	expedition = null
+	if expedition_enabled and current_room.kind in ["entrance", "combat", "elite"]:
+		expedition = Expedition.new()
+		expedition.generate(route_seed, chapter, current_room)
+		room_width = expedition.width
+		room_rects.assign(expedition.rects)
+	elif int(current_room["layout"]) == -1:
 		room_rects.assign(THINGS)
 	else:
 		room_rects = route_generator.terrain(current_room)
@@ -167,6 +177,9 @@ func _build_terrain() -> void:
 		var shape := RectangleShape2D.new()
 		shape.size = rect.size
 		collider.shape = shape
+		# Survey ledges allow jumping up through their underside.
+		if expedition != null and rect.size.y == 12:
+			collider.one_way_collision = true
 		body.add_child(collider)
 		add_child(body)
 		terrain_bodies.append(body)
@@ -179,7 +192,7 @@ func _build_terrain() -> void:
 
 func _spawn_enemies() -> void:
 	var kind: String = current_room["kind"]
-	var points: Array = current_room["points"]
+	var points: Array = expedition.enemies if expedition != null else current_room["points"]
 	for i in range(points.size()):
 		var enemy: CharacterBody2D
 		if kind.begins_with("boss"):
@@ -299,17 +312,30 @@ func _complete_room() -> void:
 	if single_room_mode:
 		run_state = "cleared"
 		return
-	gold += room_gold(current_room)
-	embers += int(current_room["embers"])
+	var earned_gold := room_gold(current_room)
+	var earned_embers := int(current_room["embers"])
+	var earned_heal: int = int(current_room["heal"]) + player.combat.clear_heal_bonus()
+	var earned_upgrade := true
+	if expedition != null:
+		var defeated_count := 0
+		for enemy in enemies:
+			if is_instance_valid(enemy) and enemy.hp <= 0:
+				defeated_count += 1
+		earned_gold = 5 + defeated_count * 3
+		earned_embers = int(float(earned_embers) * defeated_count / maxi(1,enemies.size()))
+		earned_heal = int(float(earned_heal) * defeated_count / maxi(1,enemies.size()))
+		earned_upgrade = defeated_count * 2 >= enemies.size()
+	gold += earned_gold
+	embers += earned_embers
 	if meta_enabled:
-		meta.award(int(current_room["embers"]))
-	player.combat.hp = mini(player.combat.max_hp, player.combat.hp + int(current_room["heal"]) + player.combat.clear_heal_bonus())
+		meta.award(earned_embers)
+	player.combat.hp = mini(player.combat.max_hp, player.combat.hp + earned_heal)
 	if room_depth >= Route.ROOM_COUNT:
 		run_state = "cleared"
 	else:
 		side_available = side_generator.kind_at(room_depth)
 		route_options = route_generator.next_options(room_depth)
-		if upgrades_enabled:
+		if upgrades_enabled and earned_upgrade:
 			reward_options = reward_generator.offer(player.combat.weapon, player.combat.skill, player.combat.weapon_rank, player.combat.skill_rank)
 			var combat = player.combat
 			var elite: bool = current_room.kind == "elite"
@@ -439,9 +465,39 @@ func _process(_delta: float) -> void:
 			run_state = "defeat"
 			_lock_player()
 			_save_checkpoint()
-		elif alive_count == 0:
+		elif alive_count == 0 and expedition == null:
 			_complete_room()
+		if expedition != null and expedition.visit(player.position):
+			queue_redraw()
+			hud.queue_redraw()
 	_update_parallax()
+
+func expedition_interact() -> bool:
+	if run_state != "active" or expedition == null or player.defeated:
+		return false
+	if expedition.near_cache(player.position):
+		expedition.cache_claimed = true
+		gold += 14
+		queue_redraw()
+		hud.queue_redraw()
+		return true
+	if expedition.near_exit(player.position):
+		# A gate is a real point of departure: fighting every enemy is optional.
+		_complete_room()
+		return true
+	return false
+
+func expedition_travel(target: int) -> bool:
+	if run_state != "active" or expedition == null or player.defeated or not expedition.can_travel(player.position,target):
+		return false
+	# Travel does not reset gear, HP, skill cooldowns or opponents.
+	player.position = expedition.waystones[target]
+	player.velocity = Vector2.ZERO
+	camera.reset_smoothing()
+	expedition.visit(player.position)
+	hud.reset_controls()
+	hud.queue_redraw()
+	return true
 
 func _new_layer(label: String, depth: int) -> Node2D:
 	var layer := Node2D.new()
@@ -504,17 +560,21 @@ func _draw() -> void:
 	if chapter == 3:
 		ForgeArt.floor_art(self, room_rects, room_width)
 		SideRooms.draw_prop(self, String(current_room.get("kind", "")))
+		if expedition != null:
+			expedition.draw_props(self)
 		return
 	if chapter == 2:
 		TempleArt.floor_art(self, room_rects, room_width)
 		SideRooms.draw_prop(self, String(current_room.get("kind", "")))
+		if expedition != null:
+			expedition.draw_props(self)
 		return
-	for x in [60, 320, 750, 1200, 1500]:
+	for x in range(60, room_width, 320):
 		var tex: Texture2D = TREE_A if int(x) % 3 == 0 else TREE_B
 		draw_texture_rect(tex, Rect2(x - 66, 192, 132, 108), false, Color(0.72, 0.68, 0.83))
-	for x in [250, 550, 1000, 1420]:
+	for x in range(250, room_width, 390):
 		draw_texture_rect(STATUE, Rect2(x - 25, 240, 50, 60), false, Color(0.78, 0.72, 0.87))
-	for x in [120, 410, 800, 1120, 1540]:
+	for x in range(120, room_width, 350):
 		draw_texture_rect(BUSH, Rect2(x, 280, 28, 20), false)
 	for rect in room_rects:
 		draw_rect(rect, Color("#201725"))
@@ -536,10 +596,12 @@ func _draw() -> void:
 		draw_texture_rect(STONE, Rect2(x - 10, 270, 20, 30), false, Color(0.75, 0.7, 0.82))
 
 	SideRooms.draw_prop(self, String(current_room.get("kind", "")))
+	if expedition != null:
+		expedition.draw_props(self)
 
 func _snapshot() -> Dictionary:
 	var c = player.combat
-	return {"state":run_state,"chapter":chapter,"room_depth":room_depth,"room":current_room,
+	return {"state":run_state,"expedition":expedition_enabled,"chapter":chapter,"room_depth":room_depth,"room":current_room,
 		"route_seed":route_seed,"route_rng":route_generator.rng.state,"reward_rng":reward_generator.rng.state,
 		"gear_rng":gear_generator.rng.state,"side_rng":side_generator.rng.state,"side_kinds":side_generator.kinds,
 		"routes":route_options,"history":route_history,"side_available":side_available,
@@ -560,6 +622,7 @@ func _save_checkpoint() -> bool:
 	return not checkpoint_failed
 
 func _restore_run(d: Dictionary) -> void:
+	expedition_enabled = d.get("expedition",false)
 	chapter = d.chapter
 	route_seed = d.route_seed
 	route_generator.begin(route_seed,chapter)

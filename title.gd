@@ -35,7 +35,7 @@ func _draw() -> void:
 	draw_string(font,Vector2(0,67),"灰燼之誓",HORIZONTAL_ALIGNMENT_CENTER,size.x,32,Color("#ffda9d"))
 	draw_string(ThemeDB.fallback_font,Vector2(0,98),"A S H B O U N D",HORIZONTAL_ALIGNMENT_CENTER,size.x,20,Color("#efe1ca"))
 	draw_line(Vector2(size.x/2-100,113),Vector2(size.x/2+100,113),Color("#b58a68"),1)
-	draw_string(ThemeDB.fallback_font,Vector2(0,137),"ROOM CHECKPOINTS  /  ROGUELITE",HORIZONTAL_ALIGNMENT_CENTER,size.x,10,Color("#c9b3b9"))
+	draw_string(ThemeDB.fallback_font,Vector2(0,137),"EXPEDITION  /  ROGUELITE",HORIZONTAL_ALIGNMENT_CENTER,size.x,10,Color("#c9b3b9"))
 	_button(new_rect(),"再次選擇開始 / N" if confirm_new else "開始新遊戲 / N",not checkpoint.write_blocked)
 	_button(continue_rect(),"返回 / ESC" if confirm_new else "返回冒險 / C",confirm_new or not checkpoint.data.is_empty())
 	var detail := "無存檔"
@@ -44,7 +44,7 @@ func _draw() -> void:
 		detail = "第 %d 章  |  房間 %d / 4  |  生命 %d / %d" % [d.chapter,d.room_depth,d.hp,d.max_hp]
 	draw_string(font,Vector2(0,275),"重開冒險，保留永久強化" if confirm_new else detail,HORIZONTAL_ALIGNMENT_CENTER,size.x,12,Color("#e8c3a6"))
 	draw_string(font,Vector2(0,299),"戰鬥房間：重新開始本房間",HORIZONTAL_ALIGNMENT_CENTER,size.x,11,Color("#c9b3b9"))
-	draw_string(font,Vector2(0,326),status if status != "" else "M17  /  自動保存",HORIZONTAL_ALIGNMENT_CENTER,size.x,10,Color("#dca78f"))
+	draw_string(font,Vector2(0,326),status if status != "" else "M19  /  自動保存",HORIZONTAL_ALIGNMENT_CENTER,size.x,10,Color("#dca78f"))
 
 func _button(r: Rect2, label: String, enabled: bool) -> void:
 	draw_rect(r,Color("#34283d") if enabled else Color("#24212a"))
@@ -89,6 +89,7 @@ func launch(resume: bool) -> void:
 func _launch(resume: bool) -> void:
 	var world = Main.instantiate()
 	world.checkpoint_enabled = true
+	world.expedition_enabled = not resume or checkpoint.data.get("expedition",false)
 	world.checkpoint = checkpoint
 	if resume:
 		world.resume_data = checkpoint.data.duplicate(true)

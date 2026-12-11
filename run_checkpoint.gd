@@ -30,6 +30,8 @@ static func valid_room(room: Variant) -> bool:
 	return true
 
 static func valid(d: Dictionary) -> bool:
+	if d.has("expedition") and not d.expedition is bool:
+		return false
 	for key in ["chapter","room_depth","route_seed","route_rng","reward_rng","gear_rng","side_rng","gold","embers","attempt","hp","max_hp","power","weapon_rank","skill_rank"]:
 		if not d.get(key) is int:
 			return false

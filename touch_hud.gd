@@ -58,6 +58,9 @@ func _process(dt: float) -> void:
 		boss_phase = world.boss.phase
 	# Redraw only when visible values change; the cooldown is displayed in tenths.
 	var signature: Array = [combat.hp, combat.max_hp, combat.weapon, combat.skill, combat.weapon_rank, combat.skill_rank, ceili(combat.skill_cooldown * 10.0), combat.relics.hash(), combat.weapon_roll.hash(), combat.skill_roll.hash(), world.alive_count, world.run_state, world.chapter, world.room_depth, world.embers, world.gold, world.side_available, boss_hp, boss_phase, world.meta_open, world.checkpoint_failed]
+	if world.expedition != null and world.run_state == "active":
+		var survey = world.expedition
+		signature.append_array([survey.visited.hash(),survey.activated.hash(),survey.cache_claimed,int(player.position.x / 24),survey.near_cache(player.position),survey.near_exit(player.position),survey.near_stone(player.position)])
 	if signature != display_signature:
 		display_signature = signature
 		queue_redraw()
@@ -127,6 +130,82 @@ func _draw_menu() -> void:
 	draw_string(zh_font,r.position+Vector2(0,15),"選單 / F10",HORIZONTAL_ALIGNMENT_CENTER,r.size.x,9,Color("#fff0dc"))
 	draw_string(zh_font,r.position+Vector2(0,29),"存檔失敗" if world.checkpoint_failed else "自動保存",HORIZONTAL_ALIGNMENT_CENTER,r.size.x,8,Color("#db8777") if world.checkpoint_failed else Color("#c9b3b9"))
 
+func expedition_map_rect() -> Rect2:
+	return Rect2(size.x-189,65,174,40)
+
+func expedition_action_rect() -> Rect2:
+	return Rect2(size.x*0.5-65,size.y-56,130,40)
+
+func expedition_stone_point(index: int) -> Vector2:
+	var r := expedition_map_rect()
+	var survey = world.expedition
+	return r.position+Vector2(8+float(survey.waystones[index].x)/survey.width*(r.size.x-16),27)
+
+func _expedition_input(event: InputEvent) -> bool:
+	if not is_instance_valid(world) or world.expedition == null or world.run_state != "active":
+		return false
+	var point := Vector2(-100,-100)
+	var key := 0
+	if event is InputEventKey and event.pressed and not event.echo:
+		key = event.physical_keycode
+	elif event is InputEventScreenTouch and event.pressed and not event.canceled:
+		point = event.position
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		point = event.position
+	else:
+		return false
+	var survey = world.expedition
+	if key == KEY_E or expedition_action_rect().has_point(point):
+		if world.expedition_interact():
+			return true
+	if (key == KEY_Q or expedition_action_rect().has_point(point)) and survey.near_stone(player.position) >= 0:
+		var source: int = survey.near_stone(player.position)
+		for offset in range(1,survey.waystones.size()):
+			if world.expedition_travel((source+offset)%survey.waystones.size()):
+				return true
+	if expedition_map_rect().has_point(point):
+		for i in range(survey.waystones.size()):
+			if expedition_stone_point(i).distance_to(point) < 12 and world.expedition_travel(i):
+				return true
+		return true
+	return false
+
+func _draw_expedition(font: Font) -> void:
+	var survey = world.expedition
+	var box := expedition_map_rect()
+	draw_rect(box,Color("#191625"))
+	draw_rect(box,Color("#907464"),false,1)
+	draw_string(font,box.position+Vector2(6,11),"MAP %d/%d   LOOT %d/%d" % [survey.visited.size(),survey.chunks.size(),world.enemies.size()-world.alive_count,ceili(world.enemies.size()/2.0)],HORIZONTAL_ALIGNMENT_LEFT,-1,9,Color("#dfc5a8"))
+	var unit: float = (box.size.x-16)/survey.chunks.size()
+	for i in range(survey.chunks.size()):
+		var rect := Rect2(box.position+Vector2(8+i*unit,18),Vector2(unit-2,14))
+		draw_rect(rect,Color("#625167") if i in survey.visited else Color("#272331"))
+		if i in survey.visited:
+			draw_rect(Rect2(rect.position+Vector2(6,2),Vector2(unit-14,3)),Color("#a68b90"))
+	for index in survey.activated:
+		var stone := expedition_stone_point(index)
+		draw_circle(stone,4,Color("#74e6ce"))
+		draw_arc(stone,5,0,TAU,12,Color("#cffcf2"),1)
+	var player_point := box.position+Vector2(8+clampf(player.position.x/survey.width,0.0,1.0)*(box.size.x-16),34)
+	draw_circle(player_point,3,Color("#ffe1a2"))
+	if survey.visited.has(survey.chunks.size()-1):
+		draw_rect(Rect2(box.end-Vector2(13,24),Vector2(5,10)),Color("#e4ae72"))
+	if int(survey.cache.x/480) in survey.visited and not survey.cache_claimed:
+		var pos := box.position+Vector2(8+survey.cache.x/survey.width*(box.size.x-16),17)
+		draw_circle(pos,3,Color("#edb955"))
+	var label := ""
+	if survey.near_cache(player.position):
+		label = "E  /  +14 GOLD"
+	elif survey.near_exit(player.position):
+		label = "E  /  EXIT"
+	elif survey.near_stone(player.position) >= 0:
+		label = "Q  /  TRAVEL"
+	if label != "":
+		var button := expedition_action_rect()
+		draw_rect(button,Color("#302537"))
+		draw_rect(button,Color("#cfb08a"),false,1)
+		draw_string(ThemeDB.fallback_font,button.position+Vector2(0,24),label,HORIZONTAL_ALIGNMENT_CENTER,button.size.x,12,Color("#ffe4b5"))
+
 func _input(event: InputEvent) -> void:
 	if is_instance_valid(world) and world.checkpoint_enabled and not world.meta_open:
 		var menu_pressed := false
@@ -141,6 +220,9 @@ func _input(event: InputEvent) -> void:
 			world.call_deferred("return_to_title")
 			get_viewport().set_input_as_handled()
 			return
+	if _expedition_input(event):
+		get_viewport().set_input_as_handled()
+		return
 	if is_instance_valid(world) and world.run_state != "active":
 		var point := Vector2(-100, -100)
 		var pressed := false
@@ -318,6 +400,8 @@ func _draw() -> void:
 
 	if is_instance_valid(world) and world.run_state == "active":
 		_draw_menu()
+		if world.expedition != null:
+			_draw_expedition(font)
 	if is_instance_valid(world) and world.run_state != "active":
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.04, 0.025, 0.07, 0.76 if world.run_state == "side" else 0.91))
 		var center := size * 0.5
